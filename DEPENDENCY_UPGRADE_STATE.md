@@ -57,7 +57,7 @@ Tracks the work on branch `chore/dependency-security-updates` (branched from `ma
 | lodash-es | 4.17.21 | 4.18.1 | minor | **Yes** | `articles.ts`, `article-group.tsx` | L | 1 | DONE |
 | @supabase/supabase-js | 2.86.0 | 2.120.0 | minor | **Yes** (ws) | `lib/supabase/*`, `app/auth/confirm` | M | 1 | DONE. Pinned to `^2.120.0` |
 | @supabase/ssr | 0.8.0 | 0.12.7 | 0.x minor (= breaking by semver) | **Yes** (ws) | `lib/supabase/*`, `proxy.ts` | M/H | 1 | DONE. Pinned to `^0.12.7`; `createServerClient` cookie API (`getAll`/`setAll`) unchanged, tsc passes |
-| next-mdx-remote | 5.0.0 | 6.0.0 | **major** | **Yes (high)** | `app/(home)/articles/[slug]/mdx.tsx` | H | 3 | TODO |
+| next-mdx-remote | 5.0.0 | 6.0.0 | **major** | **Yes (high)** | `app/(home)/articles/[slug]/mdx.tsx` | H | 3 | DONE |
 | @radix-ui/react-label | 2.1.8 | 2.1.18 | patch | No | `components/ui/label.tsx` | L | 2 | DONE |
 | @radix-ui/react-checkbox | 1.3.3 | 1.4.2 | minor | No | `components/ui/checkbox.tsx` | L | 2 | DONE |
 | @radix-ui/react-dropdown-menu | 2.1.16 | 2.2.2 | minor | No | `components/ui/dropdown-menu.tsx` | L | 2 | DONE |
@@ -112,10 +112,13 @@ Tracks the work on branch `chore/dependency-security-updates` (branched from `ma
 - Added `partialPrefetching: false` to `next.config.ts`. This silences the new Next 16.5 warning and keeps the legacy prefetch behaviour (see Follow-ups).
 - **Result:** 50 → 1 vuln. The `pnpm update` refresh cleared the whole eslint/tailwind chain and `js-yaml` (now 3.15.2 / 4.3.2), so no `gray-matter` override was needed. One override was required: `"styled-components>postcss": "^8.5.34"` (`styled-components@6.1.19` pins `postcss@8.4.49`). Only `next-mdx-remote` (Phase 3) remains.
 
-### Phase 3: `next-mdx-remote` 5 → 6 (security major) · `TODO`
+### Phase 3: `next-mdx-remote` 5 → 6 (security major) · `DONE`
 - v6 hardens JS evaluation in MDX: JS expressions/ESM are blocked by default (`blockJS` / `blockDangerousJS` options)
 - Audit the MDX posts in `public/posts/` for `{expressions}`, `export`, or `import`. If none are used, the default behaviour stays the same. Otherwise opt in to the minimum needed.
 - Verify every article page renders the same (compare build output and pages before and after)
+- **Finding:** the posts *do* use JS. There are array props such as `list={[...]}` on list/bullet components (6 places) and `{" "}` spacers. With v6's default `blockJS: true` these would be stripped.
+- **Change:** `compileMDX` options set to `blockJS: false, blockDangerousJS: true`. This is the README's recommended mode for trusted content: JS expressions are allowed, but `eval`/`Function`/`process`/`require` etc. stay blocked. Posts are repo-local files in `public/posts/`, not user input.
+- **Result:** production-build HTML for all 4 articles is byte-identical between v5 and v6 once build IDs are normalised. `pnpm audit`: **0 vulnerabilities**.
 
 ### Phase 4: Align `eslint-config-next` with Next 16 · `TODO`
 - 16.x ships native flat config. `eslint.config.mjs` currently uses `FlatCompat` with `next/core-web-vitals`, so it may need migrating to the `eslint-config-next` flat exports
@@ -143,3 +146,4 @@ Tracks the work on branch `chore/dependency-security-updates` (branched from `ma
 | 2026-12-05 | 0 | Baseline snapshot, branch created | 6 / 77 / 68 / 6 | tsc ✅ build ✅ lint ❌(5, already on main) |
 | 2026-12-05 | 1 | next/@next/mdx 16.5.0, react 19.3.1, axios 1.22.0, lodash-es 4.18.1, supabase pinned + bumped, postcss/autoprefixer/baseline-browser-mapping | 1 / 32 / 16 / 1 | tsc ✅ build ✅ lint ❌(5, same as baseline) · prod-server smoke test: all routes 200, auth routes 307 as expected |
 | 2026-12-05 | 2 | Radix, date-fns, tailwind-merge, slugify, react-syntax-highlighter, eslint 9.39.5 + plugins, prettier 3.10.2, @types/node 24, lockfile refresh, `styled-components>postcss` override, `partialPrefetching: false` | 0 / 1 / 0 / 0 | tsc ✅ build ✅ lint ❌(5, same as baseline) · `pnpm dev` smoke test: all routes 200, `/protected` 307, no new warnings |
+| 2026-12-05 | 3 | next-mdx-remote 6.0.0 with `blockJS: false` (dangerous-JS guard kept) | 0 / 0 / 0 / 0 | tsc ✅ build ✅ lint ❌(5, same as baseline) · article HTML identical to v5 (all 4 posts) |

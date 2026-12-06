@@ -11,6 +11,12 @@ import ArticleOrderedList from "../components/article-ordered-list";
 export async function MDX({ content }: { content: string }) {
   const compiled = await compileMDX({
     source: content,
+    options: {
+      // Posts are trusted, repo-local files that pass JS props (e.g. `list={[...]}`),
+      // so allow JS expressions but keep v6's dangerous-JS guard (eval, require, process...).
+      blockJS: false,
+      blockDangerousJS: true,
+    },
     components: {
       SyntaxHighlighter,
       ArticleParagraph,
