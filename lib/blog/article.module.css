@@ -1,0 +1,47 @@
+@reference "../../styles/globals.css";
+
+/* Flow between blocks of a post body. Element styles live in the
+   components (lib/blog/components.tsx); only spacing that depends on the
+   neighbouring element is here. */
+.body > p + p {
+  margin-top: 2.5rem;
+}
+
+/* ── Code blocks (Shiki dual themes: --shiki-light / --shiki-dark) ───── */
+.code {
+  @apply my-[2rem] overflow-hidden rounded-lg border text-[0.9375rem];
+}
+.codeBar {
+  @apply flex items-center justify-between gap-2 border-b bg-very-subdued px-4 py-1 font-special text-sm text-secondary-text;
+}
+.code :global(pre) {
+  @apply m-0 overflow-x-auto py-4 font-special leading-[1.6];
+  background-color: var(--shiki-light-bg);
+}
+.code :global(pre code) {
+  display: grid;
+}
+.code :global(.line) {
+  @apply px-4;
+}
+.code :global(.line.highlighted) {
+  background-color: rgb(127 127 127 / 0.15);
+  box-shadow: inset 3px 0 0 var(--color-secondary-text);
+}
+.code :global(pre span) {
+  color: var(--shiki-light);
+}
+:global(.dark) .code :global(pre) {
+  background-color: var(--shiki-dark-bg);
+}
+:global(.dark) .code :global(pre span) {
+  color: var(--shiki-dark);
+}
+.code :global(pre.line-numbers) {
+  counter-reset: line;
+}
+.code :global(pre.line-numbers .line)::before {
+  counter-increment: line;
+  content: counter(line);
+  @apply mr-4 inline-block w-6 text-right text-secondary-text opacity-60;
+}

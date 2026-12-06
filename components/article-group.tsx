@@ -79,7 +79,7 @@ function ArticlesByYearSection({
 
 function ArticleGroup({ articles }: Props): ReactElement {
   const groupedArticles = groupBy(articles, (article: IArticle) =>
-    new Date(article.date).getFullYear()
+    new Date(article.date).getUTCFullYear()
   );
 
   const orderedEntries = orderBy(

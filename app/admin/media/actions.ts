@@ -12,11 +12,12 @@ import {
 import { deleteMedia, registerUpload, saveMediaMeta } from "@/lib/admin/media";
 import { optionalText, requiredText } from "@/lib/admin/schemas";
 
-// Pages that show media read it through these tags (lib/content embeds
-// media in the profile and projects queries).
+// Pages that show media read it through these tags: lib/content embeds
+// media in the profile and projects queries, and posts use getMediaByIds.
 function refreshPublicMedia() {
   updateTag("profile");
   updateTag("projects");
+  updateTag("media");
 }
 
 const uploadSchema = z.object({

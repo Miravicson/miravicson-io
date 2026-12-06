@@ -62,8 +62,12 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
   - `lib/supabase/public.ts` is the cookie-less read client (safe inside `"use cache"`). `lib/supabase/server.ts` / `client.ts` carry the user session.
   - Access rules: RLS on every table. `public.is_admin()` (JWT `app_metadata.role = admin`) is the only admin check. Make a user admin with `node scripts/set-admin.mts <email>` (needs `SUPABASE_URL` and `SUPABASE_SECRET_KEY`).
   - Files are referenced as `media:<id>`. `mediaUrl()` in `lib/storage` is the only place that turns a media row into a URL.
-- `lib/posts.ts`: reads articles from `public/posts/*.mdx` (front matter via `gray-matter`). `getPost(slug)` returns `null` for unknown slugs, and the page calls `notFound()`.
-- `app/(home)/articles/[slug]/mdx.tsx`: renders posts with `next-mdx-remote` v6. `blockJS: false` is deliberate, because the posts pass JS props such as `list={[...]}`. `blockDangerousJS` stays on.
+- **Blog** (`lib/blog/`): posts are Markdown + directives in `posts.body_md`, never MDX, so no stored content can run code.
+  - `pipeline.ts`: remark (GFM, directives) → registry validation → sanitize (allow-list built from the registry) → Shiki. Unknown or invalid directives render as their text.
+  - `registry.ts` + `components/<name>/{schema.ts,render.tsx}`: one folder per custom element, rendered as `x-<name>`. `components.tsx` maps standard and registry elements to React; `render.tsx` exports `PostBody`.
+  - `registry.ts`, the schemas and `analyze.ts` use relative imports (no `@/`), so `scripts/*.mts` can import them.
+  - Images are written `::image{src="media:<id>"}`; `getMediaByIds` resolves them with stored width/height.
+- `lib/content/posts.ts`: `getPublishedPosts`, `getPostSlugs`, `getPost`, `getRedirectedSlug`. The article page 308s old slugs from `post_slug_redirects` and calls `notFound()` otherwise.
 - `lib/data/data.ts`: the old hard-coded content. Since Phase 2 it is only the seed source for `pnpm db:seed`; pages read the database through `lib/content`. It goes away in Phase 6.
 - **Builds read Supabase:** `getProfile()` throws if the profile row is missing, so building against an unseeded database fails on purpose. To build against the local stack: `set -a; source .env.development.local; set +a; pnpm build`.
 - Site-wide SEO (`app/layout.tsx` `generateMetadata`) and the home hero heading (`profile.headline`, one line per row) come from the `profile` row. Share images still come from `app/opengraph-image.png` / `twitter-image.png`.
@@ -86,8 +90,10 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 
 ## Writing articles
 
-- Posts live in `public/posts/<slug>.mdx`. The slug comes from the filename.
-- `<ArticleParagraph>` renders a `<div>`, not a `<p>`, because MDX wraps multi-line children in their own `<p>`. Don't change it back to `<p>`, or you'll get invalid nesting and a hydration error.
+- Posts live in the `posts` table. Until the admin editor lands (Phase 4b), edit `body_md` in the database. Pages cache posts under the tags `posts` / `post:<slug>`, and a SQL edit doesn't invalidate them: locally `rm -rf .next/cache` before rebuilding.
+- Custom elements: `:highlight[text]`, `::image{src="media:<id>" alt caption size=inline|wide|full}`, `:::callout[Title]{type=note|tip|warning|danger}` (label before attributes). Code fences take a meta: ```` ```ts title="x.ts" {2,4-5} showLineNumbers ````.
+- `public/posts/*.mdx` and `public/img/blog/` stay only as the source for `scripts/migrate-mdx-posts.mts` (`--dry-run` prints the Markdown) until production has been migrated.
+- Format post dates in UTC (`toISOString`); `Intl.DateTimeFormat` fails the prerender under Cache Components.
 
 ## Environment
 
