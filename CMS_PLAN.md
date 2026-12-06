@@ -7,7 +7,7 @@ Branch: `feat/supabase-cms` (cut from `main` @ `4869872` on 2026-12-05). Each ph
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 0 | Branch + written plan | DONE |
-| 1 | Foundation: Supabase CLI, migrations, RLS, storage bucket, types | DONE locally (branch `feat/cms-1-foundation`); production migration pending |
+| 1 | Foundation: Supabase CLI, migrations, RLS, storage bucket, types | DONE (production schema applied 2026-12-05) |
 | 2 | Read layer + seed from `lib/data/data.ts` (no visible change) | TODO |
 | 3 | Admin area (`/admin`) | TODO |
 | S | Styling consolidation: Tailwind v4 + CSS Modules (plain CSS or SCSS) | TODO (decided) |
@@ -470,4 +470,5 @@ None blocking. Phase 8 (AI) needs an LLM provider and model chosen when it start
 | 2026-12-05 | 0 | Blog component registry + MDXEditor; blog data model (series, scheduling, redirects, revisions, search, feeds); portability section, `lib/storage` providers | — |
 | 2026-12-05 | 1 | Supabase CLI 3.5.0 + `supabase/` (config, 5 migrations: core, cv, blog, rls, storage); `is_admin()`; RLS on all 29 tables; `media` bucket (20 MiB, images + PDF); typed clients; `lib/supabase/public.ts`; `lib/storage` (provider interface, Supabase provider, `mediaUrl`, `media:` refs); Storage host in `images.remotePatterns`; `scripts/set-admin.mts`; `db:*` scripts | `db lint` clean · pgTAP 37/37 · API end-to-end 12/12 (anon / non-admin / admin, uploads, mime limits, public URL) · tsc ✅ · `pnpm check` 0 errors (42 known warnings) · build ✅ · routes unchanged |
 | 2026-12-05 | 1 | Production-safety guards: `.env.development.local` → local stack for `pnpm dev`; `scripts/lib/target.mts` (`--production` + project-ref confirmation); `tsconfig` now type-checks `scripts/*.mts`; database workflow documented | Next env loader: dev → `127.0.0.1:54321`, build → production ✅ · guard: 3 refusal cases exit 2, local allowed ✅ · fresh reset → db lint clean, pgTAP 37/37, API 12/12 ✅ · local sign-up rejected after restart ✅ · tsc ✅ · check 0 errors ✅ · build (production storage host, local IPs off) ✅ · routes unchanged ✅ |
+| 2026-12-05 | 1 | Production: backup taken (`backups/20261205-203716-prod-*.sql`, project was empty apart from Supabase's `rls_auto_enable()` event trigger); `db push --remote` applied the 5 migrations | `migration list --remote` matches local ✅ · `db lint --remote` clean ✅ · public-key probes: profile/posts readable (empty), `profile_private` read and tag insert refused (42501), upload to `media` refused by RLS, bucket exists ✅ |
 | 2026-12-05 | 0 | CV-grade data model (organisations, roles, highlights, skills + tags, lenses, variants, JSON Resume); Phases 7–8 added | — |
