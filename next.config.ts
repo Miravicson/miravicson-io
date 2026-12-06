@@ -8,6 +8,9 @@ const withMDX = createMDX({
 const nextConfig: NextConfig = {
   pageExtensions: ["ts", "tsx", "mdx"],
   cacheComponents: true,
+  // Keep pre-16.5 prefetch behaviour (dynamic data included in prefetch).
+  // TODO: evaluate `true` after the dependency upgrade (see DEPENDENCY_UPGRADE_STATE.md).
+  partialPrefetching: false,
   images: {
     remotePatterns: [
       {

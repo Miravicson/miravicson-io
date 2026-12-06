@@ -58,14 +58,14 @@ Tracks the work on branch `chore/dependency-security-updates` (branched from `ma
 | @supabase/supabase-js | 2.86.0 | 2.120.0 | minor | **Yes** (ws) | `lib/supabase/*`, `app/auth/confirm` | M | 1 | DONE. Pinned to `^2.120.0` |
 | @supabase/ssr | 0.8.0 | 0.12.7 | 0.x minor (= breaking by semver) | **Yes** (ws) | `lib/supabase/*`, `proxy.ts` | M/H | 1 | DONE. Pinned to `^0.12.7`; `createServerClient` cookie API (`getAll`/`setAll`) unchanged, tsc passes |
 | next-mdx-remote | 5.0.0 | 6.0.0 | **major** | **Yes (high)** | `app/(home)/articles/[slug]/mdx.tsx` | H | 3 | TODO |
-| @radix-ui/react-label | 2.1.8 | 2.1.18 | patch | No | `components/ui/label.tsx` | L | 2 | TODO |
-| @radix-ui/react-checkbox | 1.3.3 | 1.4.2 | minor | No | `components/ui/checkbox.tsx` | L | 2 | TODO |
-| @radix-ui/react-dropdown-menu | 2.1.16 | 2.2.2 | minor | No | `components/ui/dropdown-menu.tsx` | L | 2 | TODO |
-| @radix-ui/react-slot | 1.2.4 | 1.5.1 | minor | No | `components/ui/button.tsx` | L | 2 | TODO |
-| date-fns | 4.1.0 | 4.4.0 | minor | No | | L | 2 | TODO |
-| react-syntax-highlighter | 16.1.0 | 16.1.2 | patch | No | `mdx.tsx` | L | 2 | TODO |
-| slugify | 1.6.6 | 1.6.9 | patch | No | | L | 2 | TODO |
-| tailwind-merge | 3.4.0 | 3.7.3 | minor | No | `lib/utils` (cn) | L | 2 | TODO |
+| @radix-ui/react-label | 2.1.8 | 2.1.18 | patch | No | `components/ui/label.tsx` | L | 2 | DONE |
+| @radix-ui/react-checkbox | 1.3.3 | 1.4.2 | minor | No | `components/ui/checkbox.tsx` | L | 2 | DONE |
+| @radix-ui/react-dropdown-menu | 2.1.16 | 2.2.2 | minor | No | `components/ui/dropdown-menu.tsx` | L | 2 | DONE |
+| @radix-ui/react-slot | 1.2.4 | 1.5.1 | minor | No | `components/ui/button.tsx` | L | 2 | DONE |
+| date-fns | 4.1.0 | 4.4.0 | minor | No | | L | 2 | DONE |
+| react-syntax-highlighter | 16.1.0 | 16.1.2 | patch | No | `mdx.tsx` | L | 2 | DONE |
+| slugify | 1.6.6 | 1.6.9 | patch | No | | L | 2 | DONE |
+| tailwind-merge | 3.4.0 | 3.7.3 | minor | No | `lib/utils` (cn) | L | 2 | DONE |
 | lucide-react | 0.511.0 | 1.88.0 | **major** | No | 4 files (icons: Laptop, Moon, Sun, Check, ChevronRight, Circle, InfoIcon) | H | 5 | DEFERRED |
 | react-pdf | 10.2.0 | 11.1.0 | **major** | No | `components/custom-pdf-viewer` | H | 5 | DEFERRED |
 | @heroicons/react, class-variance-authority, clsx, gray-matter, next-themes, styled-icons | up to date | | | | | | | n/a |
@@ -77,17 +77,17 @@ Tracks the work on branch `chore/dependency-security-updates` (branched from `ma
 | postcss | 8.5.6 | 8.5.34 | patch | **Yes** | L | 1 | DONE |
 | autoprefixer | 10.4.22 | 10.7.1 | minor | **Yes** (browserslist) | L | 1 | DONE |
 | baseline-browser-mapping | 2.8.32 | 2.11.42 | minor | **Yes** | L | 1 | DONE |
-| @eslint/eslintrc | 3.3.3 | 3.3.7 | patch | Yes (transitive: ajv/minimatch/js-yaml) | L | 2 | TODO |
-| eslint | 9.39.1 | 10.16.0 | **major** | No: stay on latest 9.x | M | 2 (9.x) / 5 (10) | TODO / DEFERRED |
+| @eslint/eslintrc | 3.3.3 | 3.3.7 | patch | Yes (transitive: ajv/minimatch/js-yaml) | L | 2 | DONE |
+| eslint | 9.39.1 | 10.16.0 | **major** | No: stay on latest 9.x | M | 2 (9.x) / 5 (10) | DONE (9.39.5) / DEFERRED |
 | eslint-config-next | 15.3.1 | 16.5.0 | **major** | Partly (dev chain). Also mismatched with next 16 | M | 4 | TODO |
-| eslint-config-prettier | 10.1.8 | 10.1.9 | patch | No | L | 2 | TODO |
-| eslint-plugin-prettier | 5.5.4 | 5.5.7 | patch | No | L | 2 | TODO |
-| eslint-plugin-unused-imports | 4.3.0 | 4.4.1 | minor | No | L | 2 | TODO |
-| prettier | 3.7.3 | 3.10.2 | minor | No | L | 2 | TODO. May reformat code; run `lint:fix` in its own commit |
+| eslint-config-prettier | 10.1.8 | 10.1.9 | patch | No | L | 2 | DONE |
+| eslint-plugin-prettier | 5.5.4 | 5.5.7 | patch | No | L | 2 | DONE |
+| eslint-plugin-unused-imports | 4.3.0 | 4.4.1 | minor | No | L | 2 | DONE |
+| prettier | 3.7.3 | 3.10.2 | minor | No | L | 2 | DONE. No reformatting needed (lint output identical to baseline) |
 | @types/react | 19.2.7 | 19.3.3 | minor | No | L | 1 (with react) | DONE |
 | @types/react-dom | 19.2.3 | 19.3.0 | minor | No | L | 1 (with react) | DONE |
-| @types/node | 20.19.25 | 26.6.11 | **major** | No | L | 2 | TODO. Target `^24` to match the Node 24 runtime, not 26 |
-| tailwindcss | 3.4.18 | 4.3.5 | **major** | No | H | 5 | DEFERRED (v4 is a config/CSS rewrite) |
+| @types/node | 20.19.25 | 26.6.11 | **major** | No | L | 2 | DONE. `^24.19.4` to match the Node 24 runtime |
+| tailwindcss | 3.4.18 → 3.4.19 (in-range) | 4.3.5 | **major** | No | H | 5 | DEFERRED (v4 is a config/CSS rewrite) |
 | typescript | 5.9.3 | 7.0.2 | **major** | No | H | 5 | DEFERRED |
 | tailwindcss-animate, @types/lodash-es, @types/react-syntax-highlighter | up to date | | | | | | n/a |
 
@@ -104,11 +104,13 @@ Tracks the work on branch `chore/dependency-security-updates` (branched from `ma
 - **Result:** 157 → 50 vulns; all remaining are transitive (eslint chain, tailwind 3, `next-mdx-remote`, `gray-matter`) or come from `styled-components@6.1.19` (via `styled-icons`), which pins `postcss@8.4.49` → needs an override in Phase 2.
 - Note: Next 16.5 now warns `ignored pnpm-lock.yaml in /Users/miravicson` because of a stray lockfile in the home dir. Harmless; nothing in the repo causes it.
 
-### Phase 2: Safe patch/minor bumps + transitive cleanup · `TODO`
+### Phase 2: Safe patch/minor bumps + transitive cleanup · `DONE`
 - Radix, date-fns, tailwind-merge, slugify, react-syntax-highlighter, eslint 9.x plugins, `@eslint/eslintrc`, `@types/node@^24`
 - Prettier bump goes in its own commit with any `lint:fix` reformatting
 - `pnpm update` (within ranges) to refresh the transitive tree
 - Re-run `pnpm audit`. For leftovers with no upstream fix (expected: `js-yaml@3` under `gray-matter`), add targeted `pnpm.overrides`, e.g. `"gray-matter>js-yaml": "^3.15.2"`
+- Added `partialPrefetching: false` to `next.config.ts`. This silences the new Next 16.5 warning and keeps the legacy prefetch behaviour (see Follow-ups).
+- **Result:** 50 → 1 vuln. The `pnpm update` refresh cleared the whole eslint/tailwind chain and `js-yaml` (now 3.15.2 / 4.3.2), so no `gray-matter` override was needed. One override was required: `"styled-components>postcss": "^8.5.34"` (`styled-components@6.1.19` pins `postcss@8.4.49`). Only `next-mdx-remote` (Phase 3) remains.
 
 ### Phase 3: `next-mdx-remote` 5 → 6 (security major) · `TODO`
 - v6 hardens JS evaluation in MDX: JS expressions/ESM are blocked by default (`blockJS` / `blockDangerousJS` options)
@@ -117,7 +119,7 @@ Tracks the work on branch `chore/dependency-security-updates` (branched from `ma
 
 ### Phase 4: Align `eslint-config-next` with Next 16 · `TODO`
 - 16.x ships native flat config. `eslint.config.mjs` currently uses `FlatCompat` with `next/core-web-vitals`, so it may need migrating to the `eslint-config-next` flat exports
-- Dev-only. Clears the remaining eslint-chain advisories. The lint error count must not go above the baseline (5).
+- Dev-only. No longer security-driven (Phase 2 cleared the eslint-chain advisories); this is about version alignment. The lint error count must not go above the baseline (5).
 
 ### Phase 5: Optional majors with no security driver · `DEFERRED`
 - `tailwindcss` 4, `typescript` 7, `eslint` 10, `lucide-react` 1.x, `react-pdf` 11
@@ -125,9 +127,19 @@ Tracks the work on branch `chore/dependency-security-updates` (branched from `ma
 
 ---
 
-## 5. Progress log
+## 5. Follow-ups (after the dependency upgrade)
+
+| Task | Context | Status |
+| --- | --- | --- |
+| Evaluate `partialPrefetching: true` in `next.config.ts` | Next 16.5 wants an explicit choice when `cacheComponents` is on. We set `false` to keep behaviour (dynamic data included in `<Link>` prefetch). `true` makes prefetch static-only; Next recommends it and will make it the default in the next major. Test navigation/prefetch on PPR routes (`/articles/[slug]`, `/protected`, `/auth/error`) before switching. Do it in a separate branch. | TODO |
+| Phase 5 majors (tailwind 4, TS 7, eslint 10, lucide-react 1.x, react-pdf 11) | No security driver; each one is a separate branch | TODO |
+
+---
+
+## 6. Progress log
 
 | Date | Phase | Change | audit (crit/high/mod/low) | Verify |
 | --- | --- | --- | --- | --- |
 | 2026-12-05 | 0 | Baseline snapshot, branch created | 6 / 77 / 68 / 6 | tsc ✅ build ✅ lint ❌(5, already on main) |
 | 2026-12-05 | 1 | next/@next/mdx 16.5.0, react 19.3.1, axios 1.22.0, lodash-es 4.18.1, supabase pinned + bumped, postcss/autoprefixer/baseline-browser-mapping | 1 / 32 / 16 / 1 | tsc ✅ build ✅ lint ❌(5, same as baseline) · prod-server smoke test: all routes 200, auth routes 307 as expected |
+| 2026-12-05 | 2 | Radix, date-fns, tailwind-merge, slugify, react-syntax-highlighter, eslint 9.39.5 + plugins, prettier 3.10.2, @types/node 24, lockfile refresh, `styled-components>postcss` override, `partialPrefetching: false` | 0 / 1 / 0 / 0 | tsc ✅ build ✅ lint ❌(5, same as baseline) · `pnpm dev` smoke test: all routes 200, `/protected` 307, no new warnings |
