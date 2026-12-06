@@ -7,6 +7,16 @@ select * from no_plan();
 -- ---------------------------------------------------------------------------
 -- Fixtures (as the table owner, bypassing RLS)
 -- ---------------------------------------------------------------------------
+-- Start from empty content tables so a seeded local database doesn't clash
+-- with the fixtures. Everything runs in this transaction and is rolled back.
+do $$
+begin
+  execute (
+    select 'truncate ' || string_agg(format('public.%I', tablename), ', ') || ' cascade'
+    from pg_tables where schemaname = 'public'
+  );
+end $$;
+
 
 insert into public.profile (name, designation) values ('Test Owner', 'Engineer');
 insert into public.profile_private (phone, address) values ('+000', 'Somewhere');
@@ -167,6 +177,17 @@ select throws_ok(
 select ok(
   (select search @@ websearch_to_tsquery('english', 'edited') from public.posts where slug = 'draft-post'),
   'full-text search column indexes the title');
+
+-- service_role (secret key, server scripts) must be able to write every table.
+-- Local stacks grant this by default; newer hosted projects do not.
+select is(
+  (select count(*)::int from pg_class c
+   join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind = 'r'
+     and not has_table_privilege('service_role', c.oid, 'select, insert, update, delete')),
+  0,
+  'service_role can read and write every public table'
+);
 
 select * from finish();
 rollback;
