@@ -11,6 +11,9 @@ export function LogoutButton() {
     const supabase = createClient();
     await supabase.auth.signOut();
     router.push("/auth/login");
+    // Drop cached pages (next.config staleTimes), so signed-in pages can't be
+    // shown again from the client cache after logout.
+    router.refresh();
   };
 
   return <Button onClick={logout}>Logout</Button>;

@@ -56,6 +56,7 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
   - Pages read and Server Actions write through `lib/admin/*` (never `@supabase/*` directly). Each action validates with a zod schema from `lib/admin/schemas.ts`, then calls `updateTag(<tag>)` with the tag the matching `lib/content` getter uses, so the public site updates without a rebuild.
   - Forms: `components/admin/action-form.tsx` (`useActionState`) with the fields in `components/admin/fields.tsx`.
   - CV data (Phase 7): `lib/admin/cv.ts`. Skills carry domain/category tags (never blog topics); a highlight may only link skills of its own role. Link tables are replaced wholesale on save. Checkbox groups (`CheckboxGroupField`) submit repeated names: read them with `FormData.getAll` + `idListSchema`, and pass `formValuesWithLists` so a failed save keeps the ticks.
+  - Every admin page folder needs a `loading.tsx` (re-export `AdminPageLoading`). Admin pages read the session, and a boundary only shows again when you navigate into its own folder, so a parent one doesn't cover moves between admin pages; without it Next's instant-navigation check warns in dev ("uncached data during a navigation").
   - An UPDATE that RLS denies returns no error and changes 0 rows. When testing a save, check the stored value, not the success message.
   - Media uploads go from the browser straight to Storage (`lib/storage/browser.ts`), then a Server Action registers the row using the type and size Storage reports. A new column that references `public.media` must be added to `collectUses()` in `lib/admin/media.ts`; `supabase/tests/database/media.test.sql` fails until it is.
 - `proxy.ts` → `lib/supabase/proxy.ts`: Next 16's "Proxy" (formerly middleware). It refreshes the Supabase session and redirects logged-out users only on routes listed in `PROTECTED_ROUTES`. Every other route is public.
@@ -88,6 +89,7 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 - `cacheComponents: true`, so `"use cache"` and partial prerendering are on. With Cache Components:
   - `dynamicParams` isn't available.
   - A `notFound()` that runs after the shell has started streaming gives a 200 with `noindex`, not a 404.
+- `experimental.staleTimes.dynamic: 30`: a dynamic page visited in the last 30s is reused on client navigation (Next's default is 0). Server Actions that call `updateTag` clear it, and Logout calls `router.refresh()` for the same reason. Dev doesn't prefetch, so loading states show more often there than in production.
 - `partialPrefetching: false` is intentional. Turning it on made unknown article slugs return soft 404s. Revisit in the next Next major.
 
 ## Writing articles

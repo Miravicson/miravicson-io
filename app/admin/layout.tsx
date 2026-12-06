@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { AdminNav } from "@/components/admin/admin-nav";
+import { AdminPageLoading } from "@/components/admin/page-loading";
 import { LogoutButton } from "@/components/logout-button";
 import { requireAdmin } from "@/lib/admin/auth";
 
@@ -32,9 +33,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       <div className="grid gap-8 md:grid-cols-[12rem_1fr]">
         <AdminNav />
         <main className="min-w-0">
-          <Suspense
-            fallback={<p className="text-muted-foreground">Loading…</p>}
-          >
+          <Suspense fallback={<AdminPageLoading />}>
             <AdminGate>{children}</AdminGate>
           </Suspense>
         </main>
