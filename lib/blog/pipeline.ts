@@ -208,6 +208,51 @@ function rehypeShiki() {
   };
 }
 
+/**
+ * Images render as <figure>, which can't sit inside a <p> (invalid HTML and a
+ * hydration error). Markdown puts every image in a paragraph, so lift them
+ * out: `text ![img] more` becomes <p>text</p> <img> <p>more</p>.
+ */
+function rehypeLiftImages() {
+  const isBlank = (n: ElementContent) =>
+    n.type === "text" && n.value.trim() === "";
+  const lift = (children: ElementContent[]): ElementContent[] =>
+    children.flatMap((node): ElementContent[] => {
+      if (node.type !== "element") return [node];
+      if (node.tagName !== "p") {
+        node.children = lift(node.children);
+        return [node];
+      }
+      if (
+        !node.children.some((c) => c.type === "element" && c.tagName === "img")
+      ) {
+        return [node];
+      }
+      const out: ElementContent[] = [];
+      let run: ElementContent[] = [];
+      const flush = () => {
+        // Drop the spaces next to a lifted image; keep real text.
+        while (run.length && isBlank(run[0])) run.shift();
+        while (run.length && isBlank(run[run.length - 1])) run.pop();
+        if (run.length) out.push({ ...node, children: run });
+        run = [];
+      };
+      for (const c of node.children) {
+        if (c.type === "element" && c.tagName === "img") {
+          flush();
+          out.push(c);
+        } else run.push(c);
+      }
+      flush();
+      return out;
+    });
+  return (tree: HastRoot) => {
+    tree.children = lift(
+      tree.children as ElementContent[]
+    ) as HastRoot["children"];
+  };
+}
+
 const processor = unified()
   .use(remarkParse)
   .use(remarkGfm)
@@ -216,6 +261,7 @@ const processor = unified()
   .use(remarkCodeMeta)
   .use(remarkRehype)
   .use(rehypeSanitize, schema)
+  .use(rehypeLiftImages)
   .use(rehypeShiki);
 
 export async function markdownToHast(markdown: string): Promise<HastRoot> {

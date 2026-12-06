@@ -24,6 +24,7 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 | Point `pnpm dev` at the local stack | `pnpm db:env` (writes `.env.development.local`; `--force` to overwrite) |
 | Seed content from `lib/data/data.ts` | `pnpm db:seed` (inserts missing rows only, never changes existing ones; `--overwrite` resets them to data.ts; local by default, `--production` is guarded) |
 
+- Without a TTY, Supabase CLI commands can wait silently for input: run them with `< /dev/null`. To apply a new migration locally without wiping data, use `pnpm exec supabase migration up`; a new file's timestamp must sort after the last applied one.
 - Changes to `supabase/config.jsonc` (auth, storage, ports) need `pnpm db:stop && pnpm db:start`; `db:reset` does not reload them.
 - There is no app test suite. To verify a change, run `tsc` and `pnpm check`, build, then smoke-test the routes with `curl` against `next start` on a spare port. Check status codes, not just that the page renders.
 - Biome is the only linter/formatter: double quotes, semicolons, 2 spaces, 80 columns. ESLint and Prettier were removed, so don't add them back. `pnpm check` should report 0 errors. There are known warnings, tracked in `DEPENDENCY_UPGRADE_STATE.md`.
@@ -90,7 +91,12 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 
 ## Writing articles
 
-- Posts live in the `posts` table. Until the admin editor lands (Phase 4b), edit `body_md` in the database. Pages cache posts under the tags `posts` / `post:<slug>`, and a SQL edit doesn't invalidate them: locally `rm -rf .next/cache` before rebuilding.
+- Posts live in the `posts` table and are edited at `/admin/posts` (MDXEditor, `components/admin/post-editor/`). Saves go through `lib/admin/posts.ts` and refresh the tags `posts` / `post:<slug>`. A SQL edit doesn't invalidate them: locally `rm -rf .next/cache` before rebuilding.
+- The editor sits inside the post `<form>`: any text field in a custom directive editor must stop Enter (it would save the post). MDXEditor's toolbar wraps on purpose: when it scrolls, its view switch covers the last buttons.
+- MDXEditor writes image refs as `media\:<id>`; `savePost` stores them unescaped.
+- MDXEditor shares one undo history between the root and nested editors (highlight, callout), and Lexical replays each entry on the editor that recorded it. Code that removes a nested editor must fix the history itself (see `HighlightEditor`). Redo after undoing a highlight change does nothing. `lexical` is a direct dependency pinned to MDXEditor's version, so there is only one copy.
+- Draft preview: `/api/draft?id=<post id>` (admin only) enables draft mode; the article page then reads through `lib/content/preview.ts` with the admin's session (RLS hides drafts from anyone else). In draft mode a missing post is a soft 404 (200 + noindex).
+- Scheduled posts go live on their own: the post getters call `next_scheduled_post_at()` and expire their cache then (`scheduleAwareLife` in `lib/content/posts.ts`).
 - Custom elements: `:highlight[text]`, `::image{src="media:<id>" alt caption size=inline|wide|full}`, `:::callout[Title]{type=note|tip|warning|danger}` (label before attributes). Code fences take a meta: ```` ```ts title="x.ts" {2,4-5} showLineNumbers ````.
 - `public/posts/*.mdx` and `public/img/blog/` stay only as the source for `scripts/migrate-mdx-posts.mts` (`--dry-run` prints the Markdown) until production has been migrated.
 - Format post dates in UTC (`toISOString`); `Intl.DateTimeFormat` fails the prerender under Cache Components.

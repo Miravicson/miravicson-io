@@ -37,6 +37,7 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "hast-util-to-jsx-runtime": "^2.3.7",
+    "lexical": "0.48.0",
     "lodash-es": "^4.18.1",
     "lucide-react": "^0.511.0",
     "mdast-util-to-string": "^4.0.0",

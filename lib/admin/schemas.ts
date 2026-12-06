@@ -294,3 +294,90 @@ export const reorderSchema = z.object({
   table: z.enum(ORDERABLE),
   ids: z.array(uuid).min(1).max(500),
 });
+
+// ── Phase 4b: posts, topics, series ─────────────────────────────────────
+
+export const POST_STATUSES = [
+  "draft",
+  "scheduled",
+  "published",
+  "archived",
+] as const;
+export type PostStatus = (typeof POST_STATUSES)[number];
+
+/** An ISO timestamp from the browser (the field converts local time), or empty → null. */
+const optionalTimestamp = z
+  .string()
+  .trim()
+  .refine(
+    (v) => v === "" || !Number.isNaN(Date.parse(v)),
+    "Use a date and time."
+  )
+  .transform((v) => (v === "" ? null : new Date(v).toISOString()));
+
+const optionalOrder = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || /^\d{1,4}$/.test(v), "A whole number.")
+  .transform((v) => (v === "" ? null : Number(v)));
+
+export const postCreateSchema = z.object({
+  title: requiredText(200),
+  slug: slugField,
+});
+
+export const postSchema = z
+  .object({
+    id: uuid,
+    title: requiredText(200),
+    subtitle: optionalText(300),
+    slug: slugField,
+    // Not trimmed at the start: leading indentation can be meaningful.
+    body_md: z
+      .string()
+      .max(200_000, "The post is too long (200,000 characters).")
+      .transform((v) => v.replace(/\r\n/g, "\n").trimEnd()),
+    excerpt: optionalText(500),
+    cover_id: optionalId,
+    cover_alt: optionalText(300),
+    status: z.enum(POST_STATUSES, "Choose a status."),
+    published_at: optionalTimestamp,
+    is_featured: checkbox,
+    show_toc: checkbox,
+    series_id: optionalId,
+    series_order: optionalOrder,
+    seo_title: optionalText(120),
+    seo_description: optionalText(300),
+    canonical_url: optionalUrl,
+    noindex: checkbox,
+    new_topics: optionalText(300),
+    revision_note: optionalText(200),
+  })
+  .refine(
+    (d) =>
+      d.status !== "scheduled" ||
+      (d.published_at !== null && Date.parse(d.published_at) > Date.now()),
+    {
+      message: "A scheduled post needs a publish time in the future.",
+      path: ["published_at"],
+    }
+  )
+  .refine((d) => d.series_id === null || d.series_order !== null, {
+    message: "Give the post's position in the series.",
+    path: ["series_order"],
+  });
+
+export const topicSchema = z.object({
+  id: rowId,
+  name: requiredText(60),
+  slug: slugField,
+  description: optionalText(500),
+});
+
+export const seriesSchema = z.object({
+  id: rowId,
+  title: requiredText(200),
+  slug: slugField,
+  description_md: optionalText(5000),
+  cover_id: optionalId,
+});

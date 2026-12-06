@@ -12,7 +12,7 @@ import type {
   TOGGLES,
 } from "./schemas";
 
-function check<T>(res: {
+export function check<T>(res: {
   data: T;
   error: { message: string; code?: string } | null;
 }) {
@@ -29,7 +29,7 @@ function check<T>(res: {
 }
 
 /** For .single() results: the row, or an error if there is none. */
-function checkOne<T>(res: {
+export function checkOne<T>(res: {
   data: T;
   error: { message: string; code?: string } | null;
 }): NonNullable<T> {
@@ -54,7 +54,9 @@ function orderableTable(
 export interface MediaOption {
   id: string;
   label: string;
+  alt: string;
   url: string;
+  isImage: boolean;
 }
 
 export async function getMediaOptions(): Promise<MediaOption[]> {
@@ -63,13 +65,19 @@ export async function getMediaOptions(): Promise<MediaOption[]> {
     check(
       await supabase
         .from("media")
-        .select("id, alt, provider, bucket, path, external_url")
+        .select("id, alt, mime, provider, bucket, path, external_url")
         .order("created_at", { ascending: false })
     ) ?? [];
   return rows.map((m) => {
     const url = mediaUrl(m);
     const file = url.split("/").pop() ?? "";
-    return { id: m.id, label: `${m.alt || "(no alt)"} · ${file}`, url };
+    return {
+      id: m.id,
+      label: `${m.alt || "(no alt)"} · ${file}`,
+      alt: m.alt,
+      url,
+      isImage: (m.mime ?? "").startsWith("image/") || !m.mime,
+    };
   });
 }
 
