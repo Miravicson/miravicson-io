@@ -63,3 +63,18 @@ export function idFrom(formData: FormData, key = "id"): string {
   }
   return id;
 }
+
+/**
+ * formValues, plus multi-value fields (checkbox groups) joined with commas,
+ * so a failed save can re-tick them.
+ */
+export function formValuesWithLists(
+  formData: FormData,
+  lists: readonly string[]
+): Record<string, string> {
+  const values = formValues(formData);
+  for (const name of lists) {
+    values[name] = formData.getAll(name).map(String).join(",");
+  }
+  return values;
+}

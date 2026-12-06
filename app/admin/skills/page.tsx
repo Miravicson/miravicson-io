@@ -11,7 +11,7 @@ export default async function SkillsPage() {
       <div className="flex items-start justify-between gap-4">
         <PageHeader
           title="Skills"
-          description="Skills ticked “Tech stack” appear on the About page, in this order."
+          description="Skills ticked “Tech stack” appear on the About page, in this order. Tag skills with domains (Skill tags) so CV lenses can choose them."
         />
         <NewButton href="/admin/skills/new" label="New skill" />
       </div>
@@ -20,7 +20,7 @@ export default async function SkillsPage() {
         items={skills.map((s) => ({
           id: s.id,
           title: s.name,
-          subtitle: s.icon ?? "No icon",
+          subtitle: s.tags.length ? s.tags.join(", ") : "No tags",
           href: `/admin/skills/${s.id}`,
           icon: <RefIcon icon={s.icon} className="size-5" />,
           toggles: [

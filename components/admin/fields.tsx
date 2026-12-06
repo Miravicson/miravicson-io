@@ -168,3 +168,72 @@ export function SelectField({
     </div>
   );
 }
+
+/**
+ * A set of checkboxes that all submit under `name` (read them with
+ * FormData.getAll). Options can be split into labelled groups.
+ */
+export function CheckboxGroupField({
+  name,
+  label,
+  hint,
+  options,
+  defaultValue,
+  emptyText = "Nothing to choose from yet.",
+}: {
+  name: string;
+  label: string;
+  hint?: string;
+  options: readonly { value: string; label: string; group?: string }[];
+  defaultValue: readonly string[];
+  emptyText?: string;
+}) {
+  const state = useFormState();
+  const id = useId();
+  // After a failed save, keep what was ticked (the action joins them).
+  const submitted = state.values?.[name];
+  const selected = new Set(
+    submitted !== undefined
+      ? submitted.split(",").filter(Boolean)
+      : defaultValue
+  );
+  const groups = [...new Set(options.map((o) => o.group ?? ""))];
+  const error = state.fieldErrors?.[name]?.[0];
+  return (
+    <fieldset className="space-y-1.5" aria-describedby={`${id}-msg`}>
+      <legend className="text-sm font-medium">{label}</legend>
+      {options.length ? (
+        groups.map((group) => (
+          <div key={group} className="pt-1">
+            {group ? (
+              <p className="mb-1 text-xs text-muted-foreground">{group}</p>
+            ) : null}
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              {options
+                .filter((o) => (o.group ?? "") === group)
+                .map((o) => (
+                  <label
+                    key={o.value}
+                    className="flex items-center gap-2 text-sm"
+                  >
+                    <input
+                      key={`${o.value}-${selected.has(o.value)}`}
+                      type="checkbox"
+                      name={name}
+                      value={o.value}
+                      defaultChecked={selected.has(o.value)}
+                      className="size-4 accent-primary"
+                    />
+                    {o.label}
+                  </label>
+                ))}
+            </div>
+          </div>
+        ))
+      ) : (
+        <p className="text-sm text-muted-foreground">{emptyText}</p>
+      )}
+      <Hint id={id} hint={hint} error={error} />
+    </fieldset>
+  );
+}
