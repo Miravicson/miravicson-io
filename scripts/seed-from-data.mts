@@ -1,8 +1,11 @@
 /**
  * One-off (re-runnable) seed: copies lib/data/data.ts and the hard-coded tech
- * stack into Supabase. Idempotent: rows are matched on natural keys (slug,
- * network, organisation name, media URL, role) and updated in place, so it is
- * safe to run again.
+ * stack into Supabase. Rows are matched on natural keys (slug, network,
+ * organisation name, media URL, role).
+ *
+ * By default it only INSERTS rows that are missing and never changes existing
+ * ones, so content edited in the dashboard or admin is safe. Pass --overwrite
+ * to reset existing rows to the data.ts values.
  *
  * Images keep their current URLs as `external` media rows; Phase 5 moves them
  * to Storage.
@@ -11,6 +14,7 @@
  *   set -a; source .env.development.local; set +a
  *   node scripts/seed-from-data.mts                    # local stack
  *   SUPABASE_URL=... SUPABASE_SECRET_KEY=... node scripts/seed-from-data.mts --production
+ *   ... --overwrite    replace existing rows with the data.ts values
  */
 import { createClient } from "@supabase/supabase-js";
 import userData from "../lib/data/data.ts";
@@ -18,6 +22,12 @@ import type { Database } from "../lib/supabase/database.types.ts";
 import { ensureWritableTarget } from "./lib/target.mts";
 
 const args = process.argv.slice(2);
+const overwrite = args.includes("--overwrite");
+/** upsert options: update on conflict only with --overwrite. */
+const onConflict = (column: string) => ({
+  onConflict: column,
+  ignoreDuplicates: !overwrite,
+});
 const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
 const secretKey = process.env.SUPABASE_SECRET_KEY;
 if (!url || !secretKey) {
@@ -27,6 +37,11 @@ if (!url || !secretKey) {
   process.exit(1);
 }
 await ensureWritableTarget(url, args);
+console.log(
+  overwrite
+    ? "Mode: --overwrite (existing rows are reset to data.ts)"
+    : "Mode: insert missing rows only (existing rows are left alone)"
+);
 
 const db = createClient<Database>(url, secretKey, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -96,27 +111,45 @@ const avatarSmallId = await externalMedia(
 const { phone, address, about, SEO } = userData;
 
 must(
-  await db.from("profile").upsert({
-    id: true,
-    name: userData.name,
-    designation: userData.designation,
-    email: userData.email,
-    location: address,
-    github_username: userData.githubUsername,
-    avatar_id: avatarId,
-    avatar_small_id: avatarSmallId,
-    about_title: about.title,
-    // Paragraphs separated by a blank line (Markdown).
-    about_md: about.description.join("\n\n"),
-    current_project: about.currentProject,
-    current_project_url: about.currentProjectUrl,
-    resume_url: userData.resumeUrl,
-    seo: SEO,
-  }),
+  await db.from("profile").upsert(
+    {
+      id: true,
+      name: userData.name,
+      designation: userData.designation,
+      email: userData.email,
+      location: address,
+      github_username: userData.githubUsername,
+      avatar_id: avatarId,
+      avatar_small_id: avatarSmallId,
+      about_title: about.title,
+      // Paragraphs separated by a blank line (Markdown).
+      about_md: about.description.join("\n\n"),
+      current_project: about.currentProject,
+      current_project_url: about.currentProjectUrl,
+      resume_url: userData.resumeUrl,
+      // The hero heading, one line per row (was hard-coded in hero.tsx).
+      headline: "Senior\nSoftware\nEngineer.",
+      // Keywords as the live site served them from app/layout.tsx; data.ts had
+      // an older, unused string.
+      seo: {
+        ...SEO,
+        keywords: [
+          "Victor Chiagozie Ughonu",
+          "Miravicson",
+          "Intel Student Ambassador, Nigeria",
+          "Full-stack Software Engineer",
+          "CTO Bloomers.ng",
+        ],
+      },
+    },
+    onConflict("id")
+  ),
   "upsert profile"
 );
 must(
-  await db.from("profile_private").upsert({ id: true, phone, address }),
+  await db
+    .from("profile_private")
+    .upsert({ id: true, phone, address }, onConflict("id")),
   "upsert profile_private"
 );
 console.log("profile ✓");
@@ -137,7 +170,7 @@ const socials = Object.entries(userData.socialLinks).map(
   })
 );
 must(
-  await db.from("social_links").upsert(socials, { onConflict: "network" }),
+  await db.from("social_links").upsert(socials, onConflict("network")),
   "upsert social_links"
 );
 console.log(`social_links ✓ (${socials.length})`);
@@ -163,7 +196,7 @@ for (const [i, p] of userData.projects.entries()) {
         is_visible: true,
         sort_order: i,
       },
-      { onConflict: "slug" }
+      onConflict("slug")
     ),
     `upsert project ${p.title}`
   );
@@ -195,7 +228,7 @@ for (const [i, e] of userData.experience.entries()) {
       .maybeSingle(),
     `find org ${orgName}`
   );
-  if (org) {
+  if (org && overwrite) {
     must(
       await db
         .from("organizations")
@@ -203,7 +236,7 @@ for (const [i, e] of userData.experience.entries()) {
         .eq("id", org.id),
       `update org ${orgName}`
     );
-  } else {
+  } else if (!org) {
     org = one(
       await db
         .from("organizations")
@@ -232,12 +265,17 @@ for (const [i, e] of userData.experience.entries()) {
       .maybeSingle(),
     `find experience ${e.title}`
   );
-  must(
-    existing
-      ? await db.from("experiences").update(row).eq("id", existing.id)
-      : await db.from("experiences").insert(row),
-    `save experience ${e.title} @ ${orgName}`
-  );
+  if (!existing) {
+    must(
+      await db.from("experiences").insert(row),
+      `insert experience ${e.title} @ ${orgName}`
+    );
+  } else if (overwrite) {
+    must(
+      await db.from("experiences").update(row).eq("id", existing.id),
+      `update experience ${e.title} @ ${orgName}`
+    );
+  }
 }
 console.log(`experiences ✓ (${userData.experience.length})`);
 
@@ -292,7 +330,7 @@ must(
       show_in_tech_stack: true,
       sort_order: i,
     })),
-    { onConflict: "slug" }
+    onConflict("slug")
   ),
   "upsert skills"
 );

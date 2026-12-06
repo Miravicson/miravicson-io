@@ -58,7 +58,7 @@ If the Supabase variables are missing, the public site still works and the auth 
 | `pnpm db:test` | Run the database tests (access rules, triggers) |
 | `pnpm db:types` | Regenerate `lib/supabase/database.types.ts` |
 | `pnpm db:env` | Write `.env.development.local` from the running local stack (`--force` to overwrite) |
-| `pnpm db:seed` | Copy the content in `lib/data/data.ts` into the database (safe to re-run) |
+| `pnpm db:seed` | Copy the content in `lib/data/data.ts` into the database. Only inserts missing rows, so it never undoes your edits (`--overwrite` resets them) |
 | `pnpm db:lint` / `pnpm db:new <name>` | Lint the schema / create a new migration file |
 
 ## Supabase: development and production

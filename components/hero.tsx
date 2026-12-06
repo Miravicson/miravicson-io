@@ -1,17 +1,29 @@
 import Image from "next/image";
+import { Fragment } from "react";
 import AngledArrow from "@/components/icons/AngledArrow";
+import { getProfile } from "@/lib/content";
 import Header from "./header";
-export default function Hero() {
+
+export default async function Hero() {
+  const { headlineLines: lines } = await getProfile();
   return (
     <Header>
       <div className="flex flex-col items-center mx-auto ssm:items-start ssm:flex-row md:justify-between">
         <div className="order-last text-center ssm:text-left ssm:order-first lg:w-4/6 bmd:text-left">
           <h1 className={`font-bold leading-[1] text-[1em] m-0 text-left`}>
-            Senior
-            <br />
-            Software
-            <br />
-            <span className={`whitespace-nowrap`}>Engineer.</span>
+            {/* One line per entry; the last never wraps. */}
+            {lines.map((line, i) =>
+              i < lines.length - 1 ? (
+                <Fragment key={`${i}:${line}`}>
+                  {line}
+                  <br />
+                </Fragment>
+              ) : (
+                <span key={`${i}:${line}`} className={`whitespace-nowrap`}>
+                  {line}
+                </span>
+              )
+            )}
           </h1>
         </div>
         {/* Image container */}

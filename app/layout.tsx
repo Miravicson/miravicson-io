@@ -4,19 +4,35 @@ import { getProfile } from "@/lib/content";
 import { ibm } from "@/public/fonts/fonts";
 import "../styles/globals.css";
 
+/** Site-wide SEO from `profile.seo` (edited in the CMS). */
 export async function generateMetadata(): Promise<Metadata> {
   const { seo } = await getProfile();
+  const { title, description, type } = seo.summary;
+  const baseUrl = seo.baseUrl ?? "https://miravicson.com";
+  const keywords =
+    typeof seo.keywords === "string"
+      ? seo.keywords.split(",").map((k) => k.trim())
+      : seo.keywords;
+
   return {
-    metadataBase: new URL("https://miravicson.com"),
-    title: seo.summary.title,
-    description: seo.summary.description,
-    keywords: [
-      "Victor Chiagozie Ughonu",
-      "Miravicson",
-      "Intel Student Ambassador, Nigeria",
-      "Full-stack Software Engineer",
-      "CTO Bloomers.ng",
-    ],
+    metadataBase: new URL(baseUrl),
+    title,
+    description,
+    keywords,
+    // Images come from app/opengraph-image.png and app/twitter-image.png.
+    openGraph: {
+      title,
+      description,
+      siteName: seo.ogSiteName,
+      type: type === "article" ? "article" : "website",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      site: seo.twitterSite,
+      creator: seo.twitterSite,
+    },
   };
 }
 
