@@ -14,7 +14,7 @@ The site has a home page, articles, work experience, projects, an about page and
 | **Styling & CSS** | [Tailwind CSS 3](https://tailwindcss.com) with PostCSS + Autoprefixer and `tailwindcss-animate`. [shadcn/ui](https://ui.shadcn.com) components (built on [Radix UI](https://www.radix-ui.com)) with `class-variance-authority`, `clsx` and `tailwind-merge`. Light/dark theme via [`next-themes`](https://github.com/pacocoursey/next-themes). |
 | **Fonts** | IBM Plex Sans, Inter and Rubik through `next/font/google`, plus GT Pressura Mono (local) |
 | **Icons** | Heroicons, Lucide and Styled Icons |
-| **Content management** | No external CMS. Articles are **MDX files in the repo** (`public/posts/*.mdx`) with YAML front matter parsed by `gray-matter`, rendered server-side with [`next-mdx-remote`](https://github.com/hashicorp/next-mdx-remote) and custom article components. Site copy, projects, experience and SEO data live in `lib/data/data.ts`. |
+| **Content management** | No external CMS. Articles are **MDX files in the repo** (`public/posts/*.mdx`) with YAML front matter parsed by `gray-matter`, rendered server-side with [`next-mdx-remote`](https://github.com/hashicorp/next-mdx-remote) and custom article components. Profile, social links, projects, experience, tech stack and SEO data live in **Supabase Postgres** and are read through `lib/content` (cached with `"use cache"`). A custom admin is planned (see `CMS_PLAN.md`). |
 | **Asset storage** | Profile and project images are hosted on **[Cloudinary](https://cloudinary.com)** and served through `next/image`. Article thumbnails/images (`public/img/blog/`) and the résumé PDF (`public/pdf/`) are static files in the repo. |
 | **Other** | `react-pdf` (in-page résumé viewer), `react-syntax-highlighter` (code blocks in articles), GitHub REST API via `axios` (latest repositories), `date-fns` |
 | **Tooling** | pnpm, [Biome](https://biomejs.dev) (lint + format) |
@@ -58,6 +58,7 @@ If the Supabase variables are missing, the public site still works and the auth 
 | `pnpm db:test` | Run the database tests (access rules, triggers) |
 | `pnpm db:types` | Regenerate `lib/supabase/database.types.ts` |
 | `pnpm db:env` | Write `.env.development.local` from the running local stack (`--force` to overwrite) |
+| `pnpm db:seed` | Copy the content in `lib/data/data.ts` into the database (safe to re-run) |
 | `pnpm db:lint` / `pnpm db:new <name>` | Lint the schema / create a new migration file |
 
 ## Supabase: development and production
@@ -82,8 +83,11 @@ The site uses one Supabase project in production and a **local Supabase stack (D
 ```bash
 pnpm db:start          # start the local stack (first run downloads Docker images)
 pnpm db:env            # write .env.development.local, then restart `pnpm dev`
+pnpm db:seed           # load the site content into the local database
 pnpm dev
 ```
+
+The site reads its content from the database, so an empty database fails the build on purpose. Re-run `pnpm db:seed` after `pnpm db:reset`.
 
 - **Local admin account:** `pnpm db:env` also writes a local-only login to `.env.development.local` (`LOCAL_ADMIN_EMAIL=admin@example.test`, `LOCAL_ADMIN_PASSWORD=admin-password-123`). Override them by setting those variables before running `pnpm db:env`. Create the account once per local database (again after `pnpm db:reset`):
 
@@ -169,7 +173,8 @@ app/
   not-found.tsx      404 page for unmatched URLs
 components/          site components (components/ui = shadcn/ui)
 lib/
-  data/data.ts       site content and SEO data
+  content/           read layer: typed, cached getters for site content
+  data/data.ts       old hard-coded content; now only the seed source
   posts.ts           reads MDX articles from public/posts
   supabase/          Supabase clients (browser, server, proxy, public read) + generated DB types
   storage/           storage providers, mediaUrl(), media:<id> refs

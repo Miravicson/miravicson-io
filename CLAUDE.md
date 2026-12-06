@@ -22,6 +22,7 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 | New migration | `pnpm db:new <name>`, then `pnpm db:reset`, `pnpm db:test`, `pnpm db:types` |
 | Regenerate DB types | `pnpm db:types` (writes `lib/supabase/database.types.ts`) |
 | Point `pnpm dev` at the local stack | `pnpm db:env` (writes `.env.development.local`; `--force` to overwrite) |
+| Seed content from `lib/data/data.ts` | `pnpm db:seed` (idempotent; local by default, `--production` is guarded) |
 
 - Changes to `supabase/config.jsonc` (auth, storage, ports) need `pnpm db:stop && pnpm db:start`; `db:reset` does not reload them.
 - There is no app test suite. To verify a change, run `tsc` and `pnpm check`, build, then smoke-test the routes with `curl` against `next start` on a spare port. Check status codes, not just that the page renders.
@@ -58,7 +59,9 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
   - Files are referenced as `media:<id>`. `mediaUrl()` in `lib/storage` is the only place that turns a media row into a URL.
 - `lib/posts.ts`: reads articles from `public/posts/*.mdx` (front matter via `gray-matter`). `getPost(slug)` returns `null` for unknown slugs, and the page calls `notFound()`.
 - `app/(home)/articles/[slug]/mdx.tsx`: renders posts with `next-mdx-remote` v6. `blockJS: false` is deliberate, because the posts pass JS props such as `list={[...]}`. `blockDangerousJS` stays on.
-- `lib/data/data.ts`: site content and SEO data.
+- `lib/data/data.ts`: the old hard-coded content. Since Phase 2 it is only the seed source for `pnpm db:seed`; pages read the database through `lib/content`. It goes away in Phase 6.
+- **Builds read Supabase:** `getProfile()` throws if the profile row is missing, so building against an unseeded database fails on purpose. To build against the local stack: `set -a; source .env.development.local; set +a; pnpm build`.
+- Icons: the CMS stores refs like `iconify:simple-icons:typescript`; `components/icons/ref-icon.tsx` maps them to components.
 - `components/`: site components. `components/ui/` holds shadcn/ui components.
 - Path alias: `@/*` → the repo root.
 

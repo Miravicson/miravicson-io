@@ -8,7 +8,7 @@ Branch: `feat/supabase-cms` (cut from `main` @ `4869872` on 2026-12-05). Each ph
 | --- | --- | --- |
 | 0 | Branch + written plan | DONE |
 | 1 | Foundation: Supabase CLI, migrations, RLS, storage bucket, types | DONE (production schema applied 2026-12-05) |
-| 2 | Read layer + seed from `lib/data/data.ts` (no visible change) | TODO |
+| 2 | Read layer + seed from `lib/data/data.ts` (no visible change) | DONE locally (branch `feat/cms-2-read-layer`); production migration + seed pending |
 | 3 | Admin area (`/admin`) | TODO |
 | S | Styling consolidation: Tailwind v4 + CSS Modules (plain CSS or SCSS) | TODO (decided) |
 | 4 | Blog: component registry, MDXEditor (visual ⇄ Markdown), feed features, MDX migration | TODO |
@@ -212,6 +212,16 @@ Admin browser ──(upload, RLS: admin only)──► Supabase Storage bucket "
 - `lib/content/{profile,projects,experience,tech-stack,posts}.ts`: typed getters using `"use cache"`, `cacheTag(...)` (e.g. `profile`, `projects`, `posts`, `post:<slug>`) and `cacheLife('max')`. URLs come from `mediaUrl()` in `lib/storage` (Phase 1).
 - Switch every `data.ts` consumer to use these getters. Server components fetch the data and pass it as props to the 4 client components (`about-me`, `selected-projects`, `latest-code`, `navbar`). Also update `app/layout.tsx` metadata and `seo-provider`.
 - **Done when:** production HTML for all routes is the same as before (the same before/after diff method used in the dependency upgrade).
+- **Implementation notes (2026-12-05):**
+  - Seed: `pnpm db:seed` (`scripts/seed-from-data.mts`), idempotent, guarded like `set-admin`. Images are `external` media rows with their current Cloudinary or `/img` URLs.
+  - Migration `20261206120000_project_cover.sql` adds `projects.cover_image_id`: the home page's featured cards use different images from `/projects`. Featured = `is_featured`; `selectedProjects` was merged into `projects` by link.
+  - Read layer `lib/content/{profile,projects,experience,tech-stack}.ts`: `"use cache"` + `cacheTag` (`profile`, `social-links`, `projects`, `experiences`, `skills`) + `cacheLife("max")`. `getProfile()` throws if the row is missing, so a build against an unseeded database fails instead of shipping an empty site.
+  - Icons: `components/icons/ref-icon.tsx` maps `iconify:<set>:<name>` refs to the existing components; the tech stack list moved from code to `skills` (`show_in_tech_stack`).
+  - Navbar, footer, about, projects and selected projects became server components; `toggle-theme-button` got its own `"use client"`. Phone and address are no longer in the client bundle.
+  - HTML diff vs. the pre-change build: identical on every route except two intended changes on `/`: the "Nexter" card now uses the project's title "Nexter UI", and the Mallbly card link is fixed (it had literal quotes in `data.ts`).
+  - Cached pages now show `30d / 1y` (revalidate / expire) in the build table, from `cacheLife("max")`; admin saves will call `updateTag` (Phase 3).
+  - Deferred to Phase 7: splitting role descriptions into `experience_highlights` and linking skills/tags. Experience `end_date` is empty (data.ts only has start years); fix real dates in the admin.
+  - Not yet migrated: `lib/data/data.ts` stays as the seed source until Phase 6; the unused Pages-Router leftovers `seo-provider.tsx` / `custom-head.tsx` still import it.
 
 ### Phase S: Styling consolidation (decided; do before Phase 3, because the admin is built on these styles)
 
@@ -471,4 +481,5 @@ None blocking. Phase 8 (AI) needs an LLM provider and model chosen when it start
 | 2026-12-05 | 1 | Supabase CLI 3.5.0 + `supabase/` (config, 5 migrations: core, cv, blog, rls, storage); `is_admin()`; RLS on all 29 tables; `media` bucket (20 MiB, images + PDF); typed clients; `lib/supabase/public.ts`; `lib/storage` (provider interface, Supabase provider, `mediaUrl`, `media:` refs); Storage host in `images.remotePatterns`; `scripts/set-admin.mts`; `db:*` scripts | `db lint` clean · pgTAP 37/37 · API end-to-end 12/12 (anon / non-admin / admin, uploads, mime limits, public URL) · tsc ✅ · `pnpm check` 0 errors (42 known warnings) · build ✅ · routes unchanged |
 | 2026-12-05 | 1 | Production-safety guards: `.env.development.local` → local stack for `pnpm dev`; `scripts/lib/target.mts` (`--production` + project-ref confirmation); `tsconfig` now type-checks `scripts/*.mts`; database workflow documented | Next env loader: dev → `127.0.0.1:54321`, build → production ✅ · guard: 3 refusal cases exit 2, local allowed ✅ · fresh reset → db lint clean, pgTAP 37/37, API 12/12 ✅ · local sign-up rejected after restart ✅ · tsc ✅ · check 0 errors ✅ · build (production storage host, local IPs off) ✅ · routes unchanged ✅ |
 | 2026-12-05 | 1 | Production: backup taken (`backups/20261205-203716-prod-*.sql`, project was empty apart from Supabase's `rls_auto_enable()` event trigger); `db push --remote` applied the 5 migrations | `migration list --remote` matches local ✅ · `db lint --remote` clean ✅ · public-key probes: profile/posts readable (empty), `profile_private` read and tag insert refused (42501), upload to `media` refused by RLS, bucket exists ✅ |
+| 2026-12-05 | 2 | Read layer, seed script, `cover_image_id` migration, consumers switched | local: `db:test` 37/37 ✅ · seed twice, no duplicates ✅ · build against local stack ✅ · HTML identical to baseline on 7/8 routes, `/` differs only by the two intended fixes ✅ · 404s and `/protected` redirect unchanged ✅ · no phone/address in client JS ✅ |
 | 2026-12-05 | 0 | CV-grade data model (organisations, roles, highlights, skills + tags, lenses, variants, JSON Resume); Phases 7–8 added | — |
