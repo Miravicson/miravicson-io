@@ -140,6 +140,27 @@
   --color-green-500: #22c55e;
   --color-yellow-500: #eab308;
 
+  /* Loading skeletons: a soft highlight sweeping across (see AdminPageLoading). */
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+  @keyframes shimmer {
+    0% {
+      background-position: 100% 0;
+    }
+    100% {
+      background-position: -100% 0;
+    }
+  }
+  /* Fades a loading state in after a beat, so fast loads don't flash it. */
+  --animate-delayed-fade: delayed-fade 0.3s ease-out 0.15s both;
+  @keyframes delayed-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
   --animate-slide-fwd: slide-fwd 0.45s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
   @keyframes slide-fwd {
     0% {

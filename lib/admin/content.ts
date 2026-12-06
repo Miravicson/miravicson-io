@@ -252,18 +252,22 @@ export async function saveOrganization(
   check(await supabase.from("organizations").update(row).eq("id", id));
 }
 
-export async function saveHighlight(data: z.output<typeof highlightSchema>) {
+export async function saveHighlight(
+  data: z.output<typeof highlightSchema>
+): Promise<string> {
   const supabase = await adminClient();
   const { id, ...row } = data;
   if (id) {
-    check(
+    checkOne(
       await supabase
         .from("experience_highlights")
         .update(row)
         .eq("id", id)
         .eq("experience_id", row.experience_id)
+        .select("id")
+        .maybeSingle()
     );
-    return;
+    return id;
   }
   const last = check(
     await supabase
@@ -274,11 +278,13 @@ export async function saveHighlight(data: z.output<typeof highlightSchema>) {
       .limit(1)
       .maybeSingle()
   );
-  check(
+  return checkOne(
     await supabase
       .from("experience_highlights")
       .insert({ ...row, sort_order: (last?.sort_order ?? -1) + 1 })
-  );
+      .select("id")
+      .single()
+  ).id;
 }
 
 export async function deleteHighlight(id: string) {
@@ -294,10 +300,15 @@ export async function listSkills() {
     check(
       await supabase
         .from("skills")
-        .select("id, name, slug, icon, kind, show_in_tech_stack, sort_order")
+        .select(
+          "id, name, slug, icon, kind, show_in_tech_stack, sort_order, skill_tags(tags(name, group))"
+        )
         .order("sort_order")
     ) ?? []
-  );
+  ).map(({ skill_tags, ...skill }) => ({
+    ...skill,
+    tags: skill_tags.flatMap((st) => (st.tags ? [st.tags.name] : [])),
+  }));
 }
 
 export async function getSkill(id: string) {

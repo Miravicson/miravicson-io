@@ -15,6 +15,12 @@ const nextConfig: NextConfig = {
   // Keep pre-16.5 prefetch behaviour (dynamic data included in prefetch).
   // TODO: evaluate `true` after the dependency upgrade (see DEPENDENCY_UPGRADE_STATE.md).
   partialPrefetching: false,
+  experimental: {
+    // Reuse a dynamic page the user already visited for 30s on client
+    // navigation (Next's default is 0: refetch on every click). Server Actions
+    // that call updateTag clear this cache, so saves still show at once.
+    staleTimes: { dynamic: 30 },
+  },
   // Tailwind CSS v4 through its Turbopack loader (no PostCSS config needed).
   turbopack: {
     rules: {

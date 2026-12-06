@@ -110,6 +110,11 @@ export function PostForm({
               label="Show a table of contents"
               defaultChecked={post.show_toc}
             />
+            <CheckboxField
+              name="show_on_cv"
+              label="List under Publications on the CV"
+              defaultChecked={post.show_on_cv}
+            />
           </Group>
 
           <Group title="Listing">

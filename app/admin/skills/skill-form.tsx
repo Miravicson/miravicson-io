@@ -3,6 +3,7 @@ import { ActionForm } from "@/components/admin/action-form";
 import { DeleteButton } from "@/components/admin/delete-button";
 import {
   CheckboxField,
+  CheckboxGroupField,
   SelectField,
   TextAreaField,
   TextField,
@@ -10,6 +11,7 @@ import {
 import { IconPicker } from "@/components/admin/icon-picker";
 import { type IconMatch, resolveIcon } from "@/components/icons/ref-icon";
 import type { getSkill } from "@/lib/admin/content";
+import type { CvTag } from "@/lib/admin/cv";
 import { deleteSkillAction, saveSkillAction } from "./actions";
 
 type Skill = NonNullable<Awaited<ReturnType<typeof getSkill>>>;
@@ -25,7 +27,15 @@ function currentIcon(ref: string | null | undefined): IconMatch | null {
   };
 }
 
-export function SkillForm({ skill }: { skill?: Skill }) {
+export function SkillForm({
+  skill,
+  tags,
+  tagIds = [],
+}: {
+  skill?: Skill;
+  tags: CvTag[];
+  tagIds?: string[];
+}) {
   return (
     <ActionForm
       action={saveSkillAction}
@@ -78,6 +88,18 @@ export function SkillForm({ skill }: { skill?: Skill }) {
           defaultValue={skill?.proficiency?.toString()}
         />
       </div>
+      <CheckboxGroupField
+        name="tag_ids"
+        label="Tags"
+        hint="Domains decide which CV lenses favour this skill."
+        emptyText="No domains or categories yet: add them under Skill tags."
+        defaultValue={tagIds}
+        options={tags.map((t) => ({
+          value: t.id,
+          label: t.name,
+          group: t.group === "domain" ? "Domains" : "Categories",
+        }))}
+      />
       <TextAreaField
         name="description_md"
         label="Description"

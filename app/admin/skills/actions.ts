@@ -5,28 +5,36 @@ import { redirect } from "next/navigation";
 import { type IconMatch, searchIcons } from "@/components/icons/ref-icon";
 import { adminClient } from "@/lib/admin/auth";
 import { deleteSkill, saveSkill } from "@/lib/admin/content";
+import { setSkillTags } from "@/lib/admin/cv";
 import {
   type FormState,
   failure,
-  formValues,
+  formValuesWithLists,
   idFrom,
   parseForm,
 } from "@/lib/admin/form";
-import { skillSchema } from "@/lib/admin/schemas";
+import { idListSchema, skillSchema } from "@/lib/admin/schemas";
 
 export async function saveSkillAction(
   _prev: FormState,
   formData: FormData
 ): Promise<FormState> {
+  const values = formValuesWithLists(formData, ["tag_ids"]);
   const parsed = parseForm(skillSchema, formData);
-  if (!parsed.ok) return parsed.state;
+  if (!parsed.ok) return { ...parsed.state, values };
+  const tagIds = idListSchema.safeParse(formData.getAll("tag_ids"));
+  if (!tagIds.success) {
+    return { status: "error", message: "Invalid tags.", values };
+  }
   let id: string;
   try {
     id = await saveSkill(parsed.data);
+    await setSkillTags(id, tagIds.data);
   } catch (error) {
-    return failure(error, formValues(formData));
+    return failure(error, values);
   }
   updateTag("skills");
+  updateTag("cv");
   if (!parsed.data.id) redirect(`/admin/skills/${id}?created=1`);
   return { status: "success", message: "Skill saved." };
 }

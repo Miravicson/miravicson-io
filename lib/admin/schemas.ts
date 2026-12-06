@@ -344,6 +344,7 @@ export const postSchema = z
     published_at: optionalTimestamp,
     is_featured: checkbox,
     show_toc: checkbox,
+    show_on_cv: checkbox,
     series_id: optionalId,
     series_order: optionalOrder,
     seo_title: optionalText(120),
@@ -381,3 +382,98 @@ export const seriesSchema = z.object({
   description_md: optionalText(5000),
   cover_id: optionalId,
 });
+
+// ── Phase 7a: CV data ────────────────────────────────────────────────────
+
+/** Ticked checkboxes (FormData.getAll), as unique uuids. */
+export const idListSchema = z
+  .array(uuid)
+  .max(200)
+  .transform((ids) => [...new Set(ids)]);
+
+export const CV_TAG_GROUPS = ["domain", "category"] as const;
+
+export const cvTagSchema = z.object({
+  id: rowId,
+  name: requiredText(60),
+  slug: slugField,
+  group: z.enum(CV_TAG_GROUPS),
+  description: optionalText(500),
+});
+
+/** Comma-separated list → unique trimmed items. */
+const commaList = (max: number) =>
+  z
+    .string()
+    .max(max, `At most ${max} characters.`)
+    .transform((v) => [
+      ...new Set(
+        v
+          .split(",")
+          .map((a) => a.trim())
+          .filter(Boolean)
+      ),
+    ]);
+
+export const educationSchema = z
+  .object({
+    id: rowId,
+    institution: requiredText(200),
+    url: optionalUrl,
+    study_type: optionalText(120),
+    area: optionalText(200),
+    start_date: optionalDate,
+    end_date: optionalDate,
+    score: optionalText(60),
+    courses: commaList(2000),
+    is_visible: checkbox,
+  })
+  .refine(endAfterStart, endAfterStartIssue);
+
+export const certificationSchema = z.object({
+  id: rowId,
+  name: requiredText(200),
+  issuer: optionalText(200),
+  issued_on: optionalDate,
+  url: optionalUrl,
+  credential_id: optionalText(200),
+  is_visible: checkbox,
+});
+
+export const awardSchema = z.object({
+  id: rowId,
+  title: requiredText(200),
+  awarder: optionalText(200),
+  awarded_on: optionalDate,
+  summary_md: optionalText(2000),
+  is_visible: checkbox,
+});
+
+export const languageSchema = z.object({
+  id: rowId,
+  language: requiredText(60),
+  fluency: optionalText(60),
+});
+
+export const volunteeringSchema = z
+  .object({
+    id: rowId,
+    organization: requiredText(200),
+    position: optionalText(200),
+    url: optionalUrl,
+    start_date: optionalDate,
+    end_date: optionalDate,
+    summary_md: optionalText(2000),
+    is_visible: checkbox,
+  })
+  .refine(endAfterStart, endAfterStartIssue);
+
+/** The CV-section tables edited at /admin/cv, with their form schemas. */
+export const CV_SECTIONS = {
+  education: educationSchema,
+  certifications: certificationSchema,
+  awards: awardSchema,
+  languages: languageSchema,
+  volunteering: volunteeringSchema,
+} as const;
+export type CvSection = keyof typeof CV_SECTIONS;
