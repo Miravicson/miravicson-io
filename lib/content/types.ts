@@ -88,6 +88,7 @@ export interface PostSummary {
 
 export interface PostDetail extends PostSummary {
   bodyMd: string;
+  status: "draft" | "scheduled" | "published" | "archived";
   archived: boolean;
   cover: {
     url: string;

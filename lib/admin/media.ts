@@ -25,8 +25,9 @@ export interface MediaUse {
   href?: string;
 }
 
+// `media\:` too: MDXEditor escapes the colon in image URLs.
 const REF =
-  /media:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi;
+  /media\\?:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi;
 const refsIn = (text: string | null) =>
   [...(text ?? "").matchAll(REF)].map((m) => m[1].toLowerCase());
 
@@ -74,13 +75,14 @@ async function collectUses(supabase: Client): Promise<MediaUse[]> {
     add(pr.cover_image_id, `Project “${pr.title}” (cover)`, href);
   }
   for (const s of check(series) ?? []) {
-    add(s.cover_id, `Series “${s.title}” (cover)`);
+    add(s.cover_id, `Series “${s.title}” (cover)`, "/admin/series");
   }
   for (const post of check(posts) ?? []) {
-    add(post.cover_id, `Post “${post.title}” (cover)`);
-    add(post.og_image_id, `Post “${post.title}” (share image)`);
+    const href = `/admin/posts/${post.id}`;
+    add(post.cover_id, `Post “${post.title}” (cover)`, href);
+    add(post.og_image_id, `Post “${post.title}” (share image)`, href);
     for (const id of new Set(refsIn(post.body_md))) {
-      add(id, `Post “${post.title}” (in the text)`);
+      add(id, `Post “${post.title}” (in the text)`, `/admin/posts/${post.id}`);
     }
   }
   for (const s of check(skills) ?? []) {

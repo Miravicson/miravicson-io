@@ -26,7 +26,7 @@ interface Staged {
 }
 
 /** "my_photo-2024.final.JPG" → "My photo 2024 final" */
-function altFromName(name: string) {
+export function altFromName(name: string) {
   const base = name
     .replace(/\.[^.]+$/, "")
     .replace(/[_.-]+/g, " ")
@@ -34,7 +34,7 @@ function altFromName(name: string) {
   return base.charAt(0).toUpperCase() + base.slice(1);
 }
 
-function readDimensions(url: string) {
+export function readDimensions(url: string) {
   return new Promise<{ width: number | null; height: number | null }>(
     (resolve) => {
       const img = new Image();

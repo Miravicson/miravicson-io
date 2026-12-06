@@ -1,0 +1,153 @@
+@reference "../../../styles/globals.css";
+
+/* MDXEditor brings its own toolbar styles; this styles the text area to
+   read like a post (lib/blog/components.tsx) and the registry elements. */
+.editor {
+  @apply rounded-md border bg-background;
+  /* MDXEditor's popups (link dialog, block select) sit above the dialog. */
+  --baseBg: var(--background);
+}
+
+/* The toolbar scrolls sideways by default, with the view-mode toggle pinned
+   over the last buttons (they couldn't be clicked). Wrap it instead. */
+.editor :global(.mdxeditor-toolbar) {
+  @apply sticky top-0 z-10 flex-wrap rounded-t-md;
+  overflow-x: visible;
+}
+.editor :global([class*="_diffSourceToggleWrapper_"]) {
+  position: static;
+}
+
+.content {
+  @apply min-h-[24rem] max-w-none px-6 py-4 text-[1.0625rem] leading-[1.7] text-paragraph-text;
+}
+.content :global(p) {
+  @apply my-4;
+}
+.content :global(h2) {
+  @apply mt-8 mb-2 text-xl font-medium text-primary-text;
+}
+.content :global(h3) {
+  @apply mt-6 mb-2 text-lg font-medium text-primary-text;
+}
+.content :global(h4) {
+  @apply mt-4 mb-2 font-medium text-primary-text;
+}
+.content :global(ul) {
+  @apply my-4 list-disc pl-6;
+}
+.content :global(ol) {
+  @apply my-4 list-decimal pl-6;
+}
+.content :global(blockquote) {
+  @apply my-6 border-l-4 border-secondary-text pl-4 italic;
+}
+.content :global(a) {
+  @apply underline underline-offset-4;
+}
+.content :global(code) {
+  @apply rounded bg-muted px-1 font-special text-[0.9em];
+}
+.content :global(table) {
+  @apply my-6 border-collapse text-sm;
+}
+.content :global(th),
+.content :global(td) {
+  @apply border px-3 py-1.5;
+}
+.content :global(img) {
+  @apply max-h-96 rounded;
+}
+
+.highlight {
+  @apply rounded-sm bg-yellow-500/20 px-0.5 font-special italic;
+}
+/* MDXEditor nests a block editor (div > p, white box) even for inline
+   directives; flatten it into the line. */
+.highlight :global(div),
+.highlight :global(p) {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  outline: none;
+}
+
+.callout {
+  @apply my-4 rounded-md border border-l-4 bg-card px-4 py-2;
+}
+.callout-note {
+  @apply border-l-sky-500;
+}
+.callout-tip {
+  @apply border-l-green-500;
+}
+.callout-warning {
+  @apply border-l-yellow-500;
+}
+.callout-danger {
+  @apply border-l-red-500;
+}
+.callout :global([class*="_nestedEditor"]) {
+  background: transparent;
+  color: inherit;
+}
+.calloutBar {
+  @apply flex flex-wrap items-center gap-2 text-sm;
+}
+.calloutBar select,
+.calloutBar input {
+  @apply h-8 rounded border bg-background px-2;
+}
+.calloutBar input {
+  @apply min-w-0 flex-1;
+}
+.calloutBar button,
+.imageDirective button {
+  @apply text-sm text-muted-foreground underline;
+}
+
+.imageDirective {
+  @apply my-4 rounded-md border p-2;
+}
+.imageDirective img {
+  @apply mx-auto max-h-80 rounded;
+}
+.imageDirective figcaption {
+  @apply mt-2 flex items-center gap-3 text-sm text-muted-foreground;
+}
+.imageDirective figcaption span {
+  @apply flex-1 truncate;
+}
+.missing {
+  @apply p-4 text-center text-sm text-destructive;
+}
+
+.library {
+  @apply m-auto max-h-[80vh] w-[min(56rem,92vw)] rounded-xl border bg-card p-4 text-card-foreground;
+}
+.library::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+.libraryBar {
+  @apply mb-3 flex gap-2;
+}
+.libraryBar input {
+  @apply h-9 flex-1 rounded-md border bg-background px-3 text-sm;
+}
+.libraryBar button {
+  @apply rounded-md border px-3 text-sm;
+}
+.library ul {
+  @apply grid grid-cols-2 gap-3 sm:grid-cols-4;
+}
+.library li button {
+  @apply block w-full rounded-md border p-1 text-left hover:ring-2 hover:ring-ring;
+}
+.library li img {
+  @apply aspect-[4/3] w-full rounded object-cover;
+}
+.library li span {
+  @apply mt-1 block truncate text-xs text-muted-foreground;
+}
