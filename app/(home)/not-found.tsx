@@ -7,9 +7,9 @@ function Error404() {
   return (
     <div>
       <Header className="mb-[1.5rem] sm:mb-[2rem] md:mb-[3rem]">
-        <h1 className={`font-bold leading-[1] text-[1em] m-0`}>404</h1>
+        <h1 className={`font-bold leading-none text-[1em] m-0`}>404</h1>
       </Header>
-      <p className="mb-8 max-w-3xl text-2xl font-bold leading-tight md:text-4xl text-paragraph-text-color dark:text-d-paragraph-text-color">
+      <p className="mb-8 max-w-3xl text-2xl font-bold leading-tight md:text-4xl text-paragraph-text">
         This is not the web page you are looking for.
       </p>
       <Button as="link" link="/">

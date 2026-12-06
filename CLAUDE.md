@@ -2,7 +2,7 @@
 
 # miravicson.com
 
-Personal portfolio and blog for Victor Ughonu. It is built on the Next.js + Supabase starter kit (the README is still the starter's), with Next 16.5 (App Router, Turbopack), React 19, Tailwind 3 and TypeScript 5.
+Personal portfolio and blog for Victor Ughonu. It is built on the Next.js + Supabase starter kit (the README is still the starter's), with Next 16.5 (App Router, Turbopack), React 19, Tailwind 4 and TypeScript 5.
 
 ## Commands
 
@@ -64,6 +64,12 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 - Site-wide SEO (`app/layout.tsx` `generateMetadata`) and the home hero heading (`profile.headline`, one line per row) come from the `profile` row. Share images still come from `app/opengraph-image.png` / `twitter-image.png`.
 - Icons: the CMS stores refs like `iconify:simple-icons:typescript`; `components/icons/ref-icon.tsx` maps them to components.
 - `components/`: site components. `components/ui/` holds shadcn/ui components.
+- **Styling** (see README "Styling"): Tailwind v4 + CSS Modules only. The theme lives in `styles/globals.css` (no `tailwind.config`, no PostCSS config; `@tailwindcss/turbopack` in `next.config.ts`).
+  - Colours are CSS variables defined once with a `.dark` override: use `text-primary-text`, `bg-top-background`…, never `dark:` pairs for them. New colours: `--site-<name>` in `:root`/`.dark`, mapped in `@theme inline`.
+  - In v4, utilities beat `@layer components` regardless of specificity. A component rule that must win goes outside any layer.
+  - CSS Modules that use `@apply` need `@reference "…/styles/globals.css";` at the top.
+  - Icons: `lucide-react` for UI; brand logos via CMS refs `iconify:<set>:<name>` rendered by `components/icons/ref-icon.tsx` (installed sets: `simple-icons`, `bxl`). Don't add other icon libraries.
+  - Don't re-add `styled-components`/`styled-icons`, Heroicons, `tailwindcss-animate`, Autoprefixer or a PostCSS config.
 - Path alias: `@/*` → the repo root.
 
 ## Next.js config notes

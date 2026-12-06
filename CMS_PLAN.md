@@ -10,7 +10,7 @@ Branch: `feat/supabase-cms` (cut from `main` @ `4869872` on 2026-12-05). Each ph
 | 1 | Foundation: Supabase CLI, migrations, RLS, storage bucket, types | DONE (production schema applied 2026-12-05) |
 | 2 | Read layer + seed from `lib/data/data.ts` (no visible change) | DONE locally (branch `feat/cms-2-read-layer`); production migration applied, production seed pending |
 | 3 | Admin area (`/admin`) | TODO |
-| S | Styling consolidation: Tailwind v4 + CSS Modules (plain CSS or SCSS) | TODO (decided) |
+| S | Styling consolidation: Tailwind v4 + CSS Modules (plain CSS or SCSS) | DONE (branch `feat/styling-s1-tailwind4`, Java icon migration applied to production); Shiki swap moves to Phase 4 |
 | 4 | Blog: component registry, MDXEditor (visual ⇄ Markdown), feed features, MDX migration | TODO |
 | 5 | Gradual Cloudinary → Supabase Storage migration | TODO |
 | 7 | CV from data: CV sections, skills/tags, lenses, `/cv` + PDF + JSON Resume | TODO |
@@ -259,6 +259,13 @@ Other problems:
 - **Removed:** `styled-components`/`styled-icons` (via Icons), `react-syntax-highlighter` (via Shiki), `tailwindcss-animate`, `autoprefixer`, `postcss.config.mjs`, the `styled-components>postcss` override, `@heroicons/react` (lucide covers UI icons), and the unused Inter/Rubik fonts. Also fix the GT Pressura variable, or drop that font.
 - **Verify:** compare screenshots of every route in light and dark mode before and after (headless Chrome). Production HTML structure should be unchanged apart from class names.
 - This replaces the deferred "Tailwind 4" item in `DEPENDENCY_UPGRADE_STATE.md` Phase 5.
+- **Implementation notes (2026-12-07):**
+  - Pixel parity was explicitly not a goal (a UI revamp is coming); the aim was a maintainable setup and fewer dependencies. Screenshots of 14 routes × light/dark × desktop/mobile were compared only as a sanity check.
+  - Done: Tailwind 4.3 via `@tailwindcss/turbopack`; theme, breakpoints, fonts, animation and custom grids in `styles/globals.css`; colours as `--site-*` variables with a `.dark` override (the `d-*` pairs are gone); shadcn tokens defined (fixes the uncoloured auth buttons; `rounded-md` labels now round); v3 defaults kept for placeholder colour and button cursor; palette colours in use pinned to v3 hex.
+  - Removed: `tailwind.config.ts`, `postcss.config.mjs`, `postcss`, `autoprefixer`, `tailwindcss-animate`, `styled-icons` (and the `styled-components` runtime + its pnpm override), `@heroicons/react`, Inter, Rubik and the GT Pressura **trial** font. `fonts.ts` moved out of `public/` to `lib/fonts.ts`.
+  - Added: `tw-animate-css`; IBM Plex Mono for `font-special` (it silently fell back to the browser monospace before); `@iconify/utils` + `@iconify-json/{simple-icons,bxl}` so `ref-icon.tsx` renders CMS icon refs server-side (no client JS).
+  - Data: Simple Icons dropped its Java logo, so `20261207120000_java_icon.sql` repoints `iconify:simple-icons:java` → `iconify:bxl:java`.
+  - Deferred to Phase 4: `react-syntax-highlighter` → Shiki and `@tailwindcss/typography` (article pages already carry an inert `prose` class; enabling it would restyle them before the renderer rewrite).
 
 ### Phase 3: Admin area
 - Add `/admin` to `PROTECTED_ROUTES` in `lib/supabase/proxy.ts`. `app/admin/layout.tsx` also checks `is_admin` on the server and calls `notFound()` for anyone else.
@@ -486,4 +493,6 @@ None blocking. Phase 8 (AI) needs an LLM provider and model chosen when it start
 | 2026-12-05 | 2 | Production seed failed with 42501 on `public.media`: hosted projects no longer grant Data API roles table privileges by default, and Phase 1 only granted anon/authenticated. Backup `backups/20261205-212200-prod-*.sql`; applied `20261206130000_service_role_grants.sql`; added a pgTAP check | `migration list --remote` 7/7 ✅ · `db lint --remote` clean ✅ · dump shows `GRANT ALL ON public.media TO service_role` ✅ · seed: re-run by owner |
 | 2026-12-06 | 2 | Hero heading (`profile.headline`) and site SEO (`profile.seo`: title, description, keywords, base URL, og:site_name/type, twitter site/creator) read from the database. Data migration `20261206140000_profile_headline_seo.sql` fills the headline and converts keywords to the live array only where still in seeded shape. Seed is now insert-only by default (`--overwrite` to reset) after it was found it would undo dashboard edits | local: hero `<h1>` identical to live ✅ · head identical except 4 added og/twitter tags ✅ · migration keeps edited values on re-run ✅ · seed keeps an edited designation ✅ · `db:test` 38/38 ✅ |
 | 2026-12-06 | 2 | Production: backup `backups/20261205-215526-prod-*.sql`; applied `20261206140000_profile_headline_seo.sql` | `migration list --remote` 8/8 ✅ · `db lint --remote` clean ✅ · public read: headline set, keywords array, edited designation kept ✅ |
+| 2026-12-07 | S | Tailwind v4 + CSS Modules setup, token consolidation, icon/font/dependency cleanup | `tsc` ✅ · `pnpm check` 0 errors ✅ · build against local stack ✅ · routes 200/404/307 unchanged ✅ · screenshot sanity pass (articles/home/projects/work within ~1%; auth pages intentionally restyled by the shadcn tokens) ✅ · `db:test` ✅ |
+| 2026-12-07 | S | Production: backup `backups/20261205-223711-prod-*.sql`; applied `20261207120000_java_icon.sql` | `migration list --remote` 9/9 ✅ · `db lint --remote` clean ✅ · public read: Java skill → `iconify:bxl:java` ✅ |
 | 2026-12-05 | 0 | CV-grade data model (organisations, roles, highlights, skills + tags, lenses, variants, JSON Resume); Phases 7–8 added | — |

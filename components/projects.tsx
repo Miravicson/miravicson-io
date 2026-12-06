@@ -43,7 +43,7 @@ const ProjectCard = ({ title, link, imgUrl, number }: ProjectCardProps) => {
         <h1 className="absolute px-2 text-xl font-bold bg-red-500 rounded-md top-10 left-10 text-gray-50">
           {title}
         </h1>
-        <h1 className="absolute p-2 text-xl font-bold opacity-50 rounded-xl bottom-10 left-10 text-gray-50 bg-d-top-background-color">
+        <h1 className="absolute p-2 text-xl font-bold opacity-50 rounded-xl bottom-10 left-10 text-gray-50 bg-ink">
           {number.length === 1 ? "0" + number : number}
         </h1>
       </div>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ThemeProvider } from "next-themes";
 import { getProfile } from "@/lib/content";
-import { ibm } from "@/public/fonts/fonts";
+import { ibm, ibmMono } from "@/lib/fonts";
 import "../styles/globals.css";
 
 /** Site-wide SEO from `profile.seo` (edited in the CMS). */
@@ -43,7 +43,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${ibm.variable} antialiased`}>
+      <body className={`${ibm.variable} ${ibmMono.variable} antialiased`}>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

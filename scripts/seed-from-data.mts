@@ -315,7 +315,7 @@ const techStack: [name: string, icon: string][] = [
   ["Google Cloud", "iconify:bxl:google-cloud"],
   ["AWS", "iconify:bxl:aws"],
   ["Mocha", "iconify:simple-icons:mocha"],
-  ["Java", "iconify:simple-icons:java"],
+  ["Java", "iconify:bxl:java"],
   ["SpringBoot", "iconify:simple-icons:springboot"],
 ];
 // Same order the component used: plain string comparison of the names.
