@@ -38,8 +38,13 @@ export function LoginForm({
         password,
       });
       if (error) throw error;
-      // Update this route to redirect to an authenticated route. The user already has an active session.
-      router.push("/protected");
+      // Back to the page that sent us here (?next=, same-site paths only),
+      // otherwise the admin dashboard.
+      const next = new URLSearchParams(window.location.search).get("next");
+      const safeNext =
+        next?.startsWith("/") && !next.startsWith("//") ? next : "/admin";
+      router.push(safeNext);
+      router.refresh();
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "An error occurred");
     } finally {

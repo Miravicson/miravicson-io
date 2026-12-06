@@ -9,7 +9,7 @@ Branch: `feat/supabase-cms` (cut from `main` @ `4869872` on 2026-12-05). Each ph
 | 0 | Branch + written plan | DONE |
 | 1 | Foundation: Supabase CLI, migrations, RLS, storage bucket, types | DONE (production schema applied 2026-12-05) |
 | 2 | Read layer + seed from `lib/data/data.ts` (no visible change) | DONE locally (branch `feat/cms-2-read-layer`); production migration applied, production seed pending |
-| 3 | Admin area (`/admin`) | TODO |
+| 3 | Admin area (`/admin`) | IN PROGRESS: 3a (shell, Profile & About, SEO, social links) done locally; 3b projects/experience/skills; 3c media library; 3d posts (with Phase 4) |
 | S | Styling consolidation: Tailwind v4 + CSS Modules (plain CSS or SCSS) | DONE (branch `feat/styling-s1-tailwind4`, Java icon migration applied to production); Shiki swap moves to Phase 4 |
 | 4 | Blog: component registry, MDXEditor (visual ⇄ Markdown), feed features, MDX migration | TODO |
 | 5 | Gradual Cloudinary → Supabase Storage migration | TODO |
@@ -268,6 +268,17 @@ Other problems:
   - Deferred to Phase 4: `react-syntax-highlighter` → Shiki and `@tailwindcss/typography` (article pages already carry an inert `prose` class; enabling it would restyle them before the renderer rewrite).
 
 ### Phase 3: Admin area
+
+Delivered in slices, one PR each:
+- **3a (done locally, branch `feat/cms-3a-admin-profile`):** admin shell, dashboard, Profile & About (incl. private details), SEO, social links. No migration.
+  - Gate, layer 1: `lib/supabase/proxy.ts`. Signed-out → `/auth/login?next=<path>`; signed in without `app_metadata.role = admin` → rewrite to the 404 page (real 404 status).
+  - Gate, layer 2: `lib/admin/auth.ts`. `requireAdmin()` (pages, behind the layout's `<Suspense>`, `notFound()` otherwise) and `adminClient()` (Server Actions, throws). Layer 3 is RLS.
+  - Data: `lib/admin/*` only (pages never import `@supabase/*`). Forms: `components/admin/action-form.tsx` (`useActionState`) + `fields.tsx`; zod 4 schemas in `lib/admin/schemas.ts`; actions in `app/admin/actions.ts` call `updateTag` with the tags in `lib/content`.
+  - Supabase silently filters an UPDATE that RLS denies (no error, 0 rows): the end-to-end test checks the stored value, not the success message.
+- **3b:** projects (reorder, featured, cover), experience (roles + highlights), skills (icon picker, show in tech stack).
+- **3c:** media library (upload to Storage via `lib/storage`, alt text, in-use check on delete).
+- **3d:** posts, together with Phase 4 (MDXEditor).
+
 - Add `/admin` to `PROTECTED_ROUTES` in `lib/supabase/proxy.ts`. `app/admin/layout.tsx` also checks `is_admin` on the server and calls `notFound()` for anyone else.
 - Pages:
   - Dashboard
@@ -495,4 +506,5 @@ None blocking. Phase 8 (AI) needs an LLM provider and model chosen when it start
 | 2026-12-06 | 2 | Production: backup `backups/20261205-215526-prod-*.sql`; applied `20261206140000_profile_headline_seo.sql` | `migration list --remote` 8/8 ✅ · `db lint --remote` clean ✅ · public read: headline set, keywords array, edited designation kept ✅ |
 | 2026-12-07 | S | Tailwind v4 + CSS Modules setup, token consolidation, icon/font/dependency cleanup | `tsc` ✅ · `pnpm check` 0 errors ✅ · build against local stack ✅ · routes 200/404/307 unchanged ✅ · screenshot sanity pass (articles/home/projects/work within ~1%; auth pages intentionally restyled by the shadcn tokens) ✅ · `db:test` ✅ |
 | 2026-12-07 | S | Production: backup `backups/20261205-223711-prod-*.sql`; applied `20261207120000_java_icon.sql` | `migration list --remote` 9/9 ✅ · `db lint --remote` clean ✅ · public read: Java skill → `iconify:bxl:java` ✅ |
+| 2026-12-07 | 3a | Admin shell + dashboard, Profile & About, private details, SEO, social links; proxy admin gate (404 for non-admins), `?next=` after login; zod 4, `server-only` | `tsc` ✅ · `pnpm check` 0 errors ✅ · build against local stack ✅ (admin routes partially prerendered) · browser e2e 21/21: signed-out 307 → login, non-admin 404, admin saves appear on the public site without a rebuild (designation, `<title>`, social link add/delete), validation keeps input, duplicate network rejected, no console errors ✅ · public routes unchanged ✅ |
 | 2026-12-05 | 0 | CV-grade data model (organisations, roles, highlights, skills + tags, lenses, variants, JSON Resume); Phases 7–8 added | — |

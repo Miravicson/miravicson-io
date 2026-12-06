@@ -51,6 +51,10 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 - `app/(home)/`: the public site (home, `about`, `articles`, `projects`, `resume`, `work`), sharing `layout.tsx` (navbar and footer), `loading.tsx` and `not-found.tsx`.
 - `app/not-found.tsx`: 404 page for unmatched URLs. It reuses the `(home)` layout and 404 UI, because `(home)/not-found.tsx` only covers routes inside that group.
 - `app/auth/*`, `app/protected/`: Supabase auth pages from the starter.
+- `app/admin/`: the CMS admin (Phase 3, see `CMS_PLAN.md`). Three gates: the proxy (signed-out → login with `?next=`, non-admin → 404), `requireAdmin()` / `adminClient()` in `lib/admin/auth.ts`, then RLS.
+  - Pages read and Server Actions write through `lib/admin/*` (never `@supabase/*` directly). Each action validates with a zod schema from `lib/admin/schemas.ts`, then calls `updateTag(<tag>)` with the tag the matching `lib/content` getter uses, so the public site updates without a rebuild.
+  - Forms: `components/admin/action-form.tsx` (`useActionState`) with the fields in `components/admin/fields.tsx`.
+  - An UPDATE that RLS denies returns no error and changes 0 rows. When testing a save, check the stored value, not the success message.
 - `proxy.ts` → `lib/supabase/proxy.ts`: Next 16's "Proxy" (formerly middleware). It refreshes the Supabase session and redirects logged-out users only on routes listed in `PROTECTED_ROUTES`. Every other route is public.
 - **Content system (in progress, see `CMS_PLAN.md`):** content is moving into Supabase Postgres + Storage.
   - Layering rule: pages and components never import `@supabase/*`. They read through `lib/content/*`, and files go through `lib/storage/*`. Only those modules and `lib/supabase/*` know Supabase exists.
