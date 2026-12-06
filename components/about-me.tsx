@@ -85,7 +85,7 @@ export default async function AboutMe() {
               </p>
             ))}
 
-            <h1 className="inline-block px-2 py-1 mt-4 text-3xl font-bold rounded-md bg-error-color text-gray-50">
+            <h1 className="inline-block px-2 py-1 mt-4 text-3xl font-bold rounded-md bg-error text-gray-50">
               Tech Stack
             </h1>
             <div className="grid grid-cols-4 pt-5">

@@ -40,7 +40,7 @@ export default async function Hero() {
               blurDataURL="/img/headshot-low-res.jpg"
             />
 
-            <div className="flex flex-row justify-between mt-[-5px] transform translate-x-10 bmd:transform-none">
+            <div className="flex flex-row justify-between mt-[-5px] transform translate-x-10 bmd:translate-x-0">
               <div className="flex-row hidden space-x-2 ssm:flex md:space-x-4">
                 <AngledArrow />
                 <p className="font-mono text-xs">That&apos;s me</p>

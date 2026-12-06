@@ -32,8 +32,7 @@ const HEADER_ICONS: Record<
 > = {
   instagram: {
     Icon: InstagramLogo,
-    linkClassName:
-      "text-base font-normal text-primary-text-color dark:text-d-primary-text-color",
+    linkClassName: "text-base font-normal text-primary-text",
   },
   twitter: {
     Icon: TwitterLogo,

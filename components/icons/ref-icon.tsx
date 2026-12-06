@@ -1,88 +1,29 @@
-"use client";
+import { getIconData, iconToSVG, replaceIDs } from "@iconify/utils";
+import bxl from "@iconify-json/bxl/icons.json";
+import simpleIcons from "@iconify-json/simple-icons/icons.json";
+
 /**
- * Maps CMS icon references (`iconify:<set>:<name>`) to the icon components the
- * site renders. The CMS stores only the reference; adding an icon means adding
- * a line here (see CMS_PLAN.md, "Icons").
+ * Renders a CMS icon reference (`iconify:<set>:<name>`) as an inline SVG on
+ * the server, from Iconify's offline icon data: no runtime fetch and no
+ * client JavaScript. Browse names at https://icon-sets.iconify.design.
+ *
+ * To allow another set: `pnpm add @iconify-json/<set>` and add it to SETS.
  */
-import {
-  Aws,
-  Css3,
-  Git,
-  Github,
-  GoogleCloud,
-  Html5,
-  Javascript,
-  Nodejs,
-  Python,
-  ReactLogo,
-  TailwindCss,
-} from "styled-icons/boxicons-logos/";
-import {
-  Antdesign,
-  Confluence,
-  Django,
-  Docker,
-  Express,
-  Flask,
-  Gatsby,
-  Java,
-  Jest,
-  Jira,
-  Mocha,
-  Mongodb,
-  Mysql,
-  Nestjs,
-  Postgresql,
-  Redis,
-  Redux,
-  Sass,
-  Socketdotio,
-  Springboot,
-  Styledcomponents,
-  Typescript,
-  Vercel,
-} from "styled-icons/simple-icons";
+const SETS = {
+  bxl,
+  "simple-icons": simpleIcons,
+} as const;
 
-type IconComponent = React.ComponentType<React.SVGProps<SVGSVGElement>>;
+type SetName = keyof typeof SETS;
 
-const ICONS: Record<string, IconComponent> = {
-  "iconify:bxl:aws": Aws,
-  "iconify:bxl:css3": Css3,
-  "iconify:bxl:git": Git,
-  "iconify:bxl:github": Github,
-  "iconify:bxl:google-cloud": GoogleCloud,
-  "iconify:bxl:html5": Html5,
-  "iconify:bxl:javascript": Javascript,
-  "iconify:bxl:nodejs": Nodejs,
-  "iconify:bxl:python": Python,
-  "iconify:bxl:react": ReactLogo,
-  "iconify:bxl:tailwind-css": TailwindCss,
-  "iconify:simple-icons:antdesign": Antdesign,
-  "iconify:simple-icons:confluence": Confluence,
-  "iconify:simple-icons:django": Django,
-  "iconify:simple-icons:docker": Docker,
-  "iconify:simple-icons:express": Express,
-  "iconify:simple-icons:flask": Flask,
-  "iconify:simple-icons:gatsby": Gatsby,
-  "iconify:simple-icons:java": Java,
-  "iconify:simple-icons:jest": Jest,
-  "iconify:simple-icons:jira": Jira,
-  "iconify:simple-icons:mocha": Mocha,
-  "iconify:simple-icons:mongodb": Mongodb,
-  "iconify:simple-icons:mysql": Mysql,
-  "iconify:simple-icons:nestjs": Nestjs,
-  "iconify:simple-icons:postgresql": Postgresql,
-  "iconify:simple-icons:redis": Redis,
-  "iconify:simple-icons:redux": Redux,
-  "iconify:simple-icons:sass": Sass,
-  "iconify:simple-icons:socketdotio": Socketdotio,
-  "iconify:simple-icons:springboot": Springboot,
-  "iconify:simple-icons:styledcomponents": Styledcomponents,
-  "iconify:simple-icons:typescript": Typescript,
-  "iconify:simple-icons:vercel": Vercel,
-};
+export function resolveIcon(ref: string | null | undefined) {
+  const match = /^iconify:([a-z0-9-]+):([a-z0-9-]+)$/.exec(ref ?? "");
+  if (!match || !(match[1] in SETS)) return null;
+  const data = getIconData(SETS[match[1] as SetName], match[2]);
+  return data ? iconToSVG(data) : null;
+}
 
-/** Renders the icon for a CMS icon reference, or nothing if it is unknown. */
+/** Renders nothing for unknown or malformed references. */
 export default function RefIcon({
   icon,
   className,
@@ -90,6 +31,18 @@ export default function RefIcon({
   icon: string | null | undefined;
   className?: string;
 }) {
-  const Icon = icon ? ICONS[icon] : undefined;
-  return Icon ? <Icon className={className} /> : null;
+  const svg = resolveIcon(icon);
+  if (!svg) return null;
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox={svg.attributes.viewBox}
+      className={className}
+      aria-hidden="true"
+      // Icon bodies come from the installed Iconify packages, never from
+      // user input; the CMS only stores the reference.
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: trusted, bundled SVG data
+      dangerouslySetInnerHTML={{ __html: replaceIDs(svg.body) }}
+    />
+  );
 }

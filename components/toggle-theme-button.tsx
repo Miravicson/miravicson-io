@@ -15,7 +15,7 @@ function ThemeToggleButton(): ReactElement {
     <button
       aria-label="Toggle Dark Mode"
       type="button"
-      className=" rounded focus:outline-none"
+      className=" rounded-sm focus:outline-hidden"
       onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
     >
       {mounted && (

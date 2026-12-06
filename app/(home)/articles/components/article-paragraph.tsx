@@ -11,7 +11,7 @@ export default function ArticleParagraph({ children }: Props): ReactElement {
   // styles from here, and its default margins are reset.
   return (
     <div
-      className={`article-paragraph leading-[1.7] text-[1.125rem] m-0 [&>p]:m-0 text-paragraph-text-color dark:text-d-paragraph-text-color`}
+      className={`article-paragraph leading-[1.7] text-[1.125rem] m-0 [&>p]:m-0 text-paragraph-text`}
     >
       {children}
     </div>

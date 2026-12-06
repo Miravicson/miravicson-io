@@ -37,7 +37,7 @@ function ArticleCard({ title, excerpt }: Omit<IArticle, "body">) {
         {title}
       </h2>
       <p
-        className={`line-clamp-3 text-[0.9375rem] opacity-[0.75] leading-[1.6em] m-0 text-paragraph-text-color dark:text-d-paragraph-text-color`}
+        className={`line-clamp-3 text-[0.9375rem] opacity-[0.75] leading-[1.6em] m-0 text-paragraph-text`}
       >
         {excerpt}
       </p>
