@@ -5,6 +5,7 @@ import {
   type FormState,
   failure,
   formValues,
+  idFrom,
   parseForm,
 } from "@/lib/admin/form";
 import {
@@ -89,8 +90,6 @@ export async function saveSocialLinkAction(
 }
 
 export async function deleteSocialLinkAction(formData: FormData) {
-  const id = String(formData.get("id") ?? "");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Invalid link id.");
-  await deleteSocialLink(id);
+  await deleteSocialLink(idFrom(formData));
   updateTag("social-links");
 }

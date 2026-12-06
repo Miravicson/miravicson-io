@@ -52,3 +52,14 @@ export function failure(error: unknown, values?: Record<string, string>) {
     error instanceof Error ? error.message : "Something went wrong.";
   return { status: "error", message, values } satisfies FormState;
 }
+
+/** The `id` field of a delete form, validated as a uuid. */
+export function idFrom(formData: FormData, key = "id"): string {
+  const id = String(formData.get(key) ?? "");
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+  ) {
+    throw new Error("Invalid id.");
+  }
+  return id;
+}

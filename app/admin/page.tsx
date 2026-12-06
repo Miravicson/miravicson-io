@@ -5,9 +5,9 @@ import { getDashboardCounts } from "@/lib/admin/profile";
 export default async function AdminDashboard() {
   const c = await getDashboardCounts();
   const stats = [
-    { label: "Projects", value: c.projects },
-    { label: "Roles", value: c.experiences },
-    { label: "Skills", value: c.skills },
+    { label: "Projects", value: c.projects, href: "/admin/projects" },
+    { label: "Roles", value: c.experiences, href: "/admin/experience" },
+    { label: "Skills", value: c.skills, href: "/admin/skills" },
     { label: "Media", value: c.media },
     {
       label: "Social links",
@@ -51,6 +51,24 @@ export default async function AdminDashboard() {
               Social links
             </Link>
             : header, footer and About-page links.
+          </li>
+          <li>
+            <Link className="underline" href="/admin/projects">
+              Projects
+            </Link>
+            : order, featured, images.
+          </li>
+          <li>
+            <Link className="underline" href="/admin/experience">
+              Experience
+            </Link>
+            : roles, organisations, highlights.
+          </li>
+          <li>
+            <Link className="underline" href="/admin/skills">
+              Skills
+            </Link>
+            : icons, tech stack order.
           </li>
         </ul>
         <p className="mt-4 text-sm text-muted-foreground">

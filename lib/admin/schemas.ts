@@ -122,3 +122,170 @@ export const socialLinkSchema = z.object({
   show_in_footer: checkbox,
   show_on_cv: checkbox,
 });
+
+// ── Phase 3b: projects, experience, skills ──────────────────────────────
+
+const uuid = z.uuid("Invalid id.");
+
+/** A uuid, or empty → null (e.g. "no image" in a select). */
+export const optionalId = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || uuid.safeParse(v).success, "Invalid choice.")
+  .transform((v) => (v === "" ? null : v));
+
+/** Hidden id field: empty when creating. */
+const rowId = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || uuid.safeParse(v).success, "Invalid id.")
+  .transform((v) => (v === "" ? undefined : v));
+
+export const slugField = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, "Required.")
+  .max(80, "At most 80 characters.")
+  .regex(
+    /^[a-z0-9]+(-[a-z0-9]+)*$/,
+    "Lowercase letters, digits and single dashes (e.g. my-project)."
+  );
+
+/** <input type="date"> value, or empty → null. */
+const optionalDate = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v), "Use a date.")
+  .transform((v) => (v === "" ? null : v));
+
+const requiredDate = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Required.");
+
+const endAfterStart = (d: {
+  start_date: string | null;
+  end_date: string | null;
+}) => !d.start_date || !d.end_date || d.end_date >= d.start_date;
+const endAfterStartIssue = {
+  message: "The end date can't be before the start date.",
+  path: ["end_date"],
+};
+
+export const projectSchema = z
+  .object({
+    id: rowId,
+    title: requiredText(120),
+    slug: slugField,
+    url: optionalUrl,
+    repo_url: optionalUrl,
+    role: optionalText(120),
+    summary_md: optionalText(5000),
+    start_date: optionalDate,
+    end_date: optionalDate,
+    image_id: optionalId,
+    cover_image_id: optionalId,
+    is_featured: checkbox,
+    is_visible: checkbox,
+  })
+  .refine(endAfterStart, endAfterStartIssue);
+
+export const EMPLOYMENT_TYPES = [
+  "full_time",
+  "part_time",
+  "contract",
+  "freelance",
+  "internship",
+] as const;
+export const WORK_MODES = ["remote", "hybrid", "onsite"] as const;
+
+export const experienceSchema = z
+  .object({
+    id: rowId,
+    title: requiredText(120),
+    // Either pick an existing organisation or type a new one's name.
+    organization_id: optionalId,
+    new_organization: optionalText(120),
+    employment_type: z.enum(EMPLOYMENT_TYPES),
+    work_mode: z
+      .union([z.enum(WORK_MODES), z.literal("")])
+      .transform((v) => (v === "" ? null : v)),
+    location: optionalText(120),
+    start_date: requiredDate,
+    end_date: optionalDate,
+    summary_md: optionalText(5000),
+    is_visible: checkbox,
+  })
+  .refine(endAfterStart, endAfterStartIssue)
+  .refine((d) => d.organization_id || d.new_organization, {
+    message: "Pick an organisation or enter a new one.",
+    path: ["organization_id"],
+  });
+
+export const organizationSchema = z.object({
+  id: uuid,
+  name: requiredText(120),
+  url: optionalUrl,
+  location: optionalText(120),
+  industry: optionalText(120),
+});
+
+export const highlightSchema = z.object({
+  id: rowId,
+  experience_id: uuid,
+  text_md: requiredText(1000),
+  metric: optionalText(120),
+  impact: optionalText(300),
+  priority: z.coerce.number().int().min(1).max(5),
+});
+
+export const SKILL_KINDS = ["technical", "non_technical"] as const;
+
+export const skillSchema = z.object({
+  id: rowId,
+  name: requiredText(80),
+  slug: slugField,
+  kind: z.enum(SKILL_KINDS),
+  icon: z
+    .string()
+    .trim()
+    .refine(
+      (v) => v === "" || /^iconify:[a-z0-9-]+:[a-z0-9-]+$/.test(v),
+      "Pick an icon, or use iconify:<set>:<name>."
+    )
+    .transform((v) => (v === "" ? null : v)),
+  aliases: z
+    .string()
+    .max(500)
+    .transform((v) => [
+      ...new Set(
+        v
+          .split(",")
+          .map((a) => a.trim())
+          .filter(Boolean)
+      ),
+    ]),
+  proficiency: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^[1-5]$/.test(v), "1 to 5, or empty.")
+    .transform((v) => (v === "" ? null : Number(v))),
+  description_md: optionalText(2000),
+  show_in_tech_stack: checkbox,
+});
+
+/** Tables whose rows can be reordered or toggled from a list. */
+export const ORDERABLE = ["projects", "experiences", "skills"] as const;
+export type Orderable = (typeof ORDERABLE)[number];
+
+export const TOGGLES = {
+  projects: ["is_featured", "is_visible"],
+  experiences: ["is_visible"],
+  skills: ["show_in_tech_stack"],
+} as const satisfies Record<Orderable, readonly string[]>;
+
+export const reorderSchema = z.object({
+  table: z.enum(ORDERABLE),
+  ids: z.array(uuid).min(1).max(500),
+});
