@@ -390,7 +390,7 @@ Then compare screenshots before and after, and fix anything left over in the edi
 
 - **Development uses the local stack.** `.env.development.local` points `pnpm dev` at it. Builds and production keep `.env.local`.
 - **Write scripts need confirmation for production:** `--production` plus the project ref (`scripts/lib/target.mts`).
-- **Production schema changes only through `supabase db push`,** after a dry-run in the PR and a backup dump, and only with explicit approval.
+- **Production schema changes only through `supabase db push --remote`,** after a dry-run in the PR and a backup dump, and only with explicit approval.
 - **Order:** push migrations just before merging the code that needs them. Breaking changes use expand → contract.
 - Full procedure: `CLAUDE.md` "Database workflow".
 - **Later options:** a staging project (the Free plan allows two active projects), and a GitHub Action that runs `db test` and posts the dry-run on PRs.
