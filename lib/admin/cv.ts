@@ -59,43 +59,6 @@ export async function deleteCvTag(id: string) {
   );
 }
 
-/** The starting set from CMS_PLAN.md; only missing slugs are added. */
-const SUGGESTED: { slug: string; name: string; group: CvTagGroup }[] = [
-  ...[
-    ["frontend", "Frontend"],
-    ["backend", "Backend"],
-    ["data", "Data"],
-    ["devops", "DevOps"],
-    ["cloud", "Cloud"],
-    ["mobile", "Mobile"],
-    ["ai-ml", "AI / ML"],
-    ["testing", "Testing"],
-    ["security", "Security"],
-  ].map(([slug, name]) => ({ slug, name, group: "domain" as const })),
-  ...[
-    ["language", "Language"],
-    ["framework", "Framework"],
-    ["database", "Database"],
-    ["tool", "Tool"],
-    ["practice", "Practice"],
-    ["leadership", "Leadership"],
-    ["communication", "Communication"],
-  ].map(([slug, name]) => ({ slug, name, group: "category" as const })),
-];
-
-/** Adds the suggested domains/categories that don't exist yet. */
-export async function addSuggestedCvTags(): Promise<number> {
-  const supabase = await adminClient();
-  const existing = new Set(
-    (check(await supabase.from("tags").select("slug")) ?? []).map((t) => t.slug)
-  );
-  const missing = SUGGESTED.filter((t) => !existing.has(t.slug)).map(
-    (t, i) => ({ ...t, sort_order: i })
-  );
-  if (missing.length) check(await supabase.from("tags").insert(missing));
-  return missing.length;
-}
-
 // ── Links: skill ↔ tags, role ↔ skills, highlight ↔ skills ───────────────
 
 /**
