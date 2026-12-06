@@ -10,7 +10,7 @@ Branch: `feat/supabase-cms` (cut from `main` @ `4869872` on 2026-12-05). Each ph
 | 1 | Foundation: Supabase CLI, migrations, RLS, storage bucket, types | DONE (production schema applied 2026-12-05) |
 | 2 | Read layer + seed from `lib/data/data.ts` (no visible change) | DONE locally (branch `feat/cms-2-read-layer`); production migration applied, production seed pending |
 | 3 | Admin area (`/admin`) | TODO |
-| S | Styling consolidation: Tailwind v4 + CSS Modules (plain CSS or SCSS) | DONE locally (branch `feat/styling-s1-tailwind4`); Shiki swap moves to Phase 4 |
+| S | Styling consolidation: Tailwind v4 + CSS Modules (plain CSS or SCSS) | DONE (branch `feat/styling-s1-tailwind4`, Java icon migration applied to production); Shiki swap moves to Phase 4 |
 | 4 | Blog: component registry, MDXEditor (visual ⇄ Markdown), feed features, MDX migration | TODO |
 | 5 | Gradual Cloudinary → Supabase Storage migration | TODO |
 | 7 | CV from data: CV sections, skills/tags, lenses, `/cv` + PDF + JSON Resume | TODO |
@@ -494,4 +494,5 @@ None blocking. Phase 8 (AI) needs an LLM provider and model chosen when it start
 | 2026-12-06 | 2 | Hero heading (`profile.headline`) and site SEO (`profile.seo`: title, description, keywords, base URL, og:site_name/type, twitter site/creator) read from the database. Data migration `20261206140000_profile_headline_seo.sql` fills the headline and converts keywords to the live array only where still in seeded shape. Seed is now insert-only by default (`--overwrite` to reset) after it was found it would undo dashboard edits | local: hero `<h1>` identical to live ✅ · head identical except 4 added og/twitter tags ✅ · migration keeps edited values on re-run ✅ · seed keeps an edited designation ✅ · `db:test` 38/38 ✅ |
 | 2026-12-06 | 2 | Production: backup `backups/20261205-215526-prod-*.sql`; applied `20261206140000_profile_headline_seo.sql` | `migration list --remote` 8/8 ✅ · `db lint --remote` clean ✅ · public read: headline set, keywords array, edited designation kept ✅ |
 | 2026-12-07 | S | Tailwind v4 + CSS Modules setup, token consolidation, icon/font/dependency cleanup | `tsc` ✅ · `pnpm check` 0 errors ✅ · build against local stack ✅ · routes 200/404/307 unchanged ✅ · screenshot sanity pass (articles/home/projects/work within ~1%; auth pages intentionally restyled by the shadcn tokens) ✅ · `db:test` ✅ |
+| 2026-12-07 | S | Production: backup `backups/20261205-223711-prod-*.sql`; applied `20261207120000_java_icon.sql` | `migration list --remote` 9/9 ✅ · `db lint --remote` clean ✅ · public read: Java skill → `iconify:bxl:java` ✅ |
 | 2026-12-05 | 0 | CV-grade data model (organisations, roles, highlights, skills + tags, lenses, variants, JSON Resume); Phases 7–8 added | — |
