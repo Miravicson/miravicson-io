@@ -21,6 +21,10 @@ export async function getProfile(): Promise<Profile> {
   return {
     name: data.name,
     designation: data.designation,
+    headlineLines: (data.headline ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean),
     email: data.email,
     location: data.location,
     githubUsername: data.github_username,

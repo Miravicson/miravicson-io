@@ -10,7 +10,8 @@ export interface SiteSeo {
     image?: string;
     type?: string;
   };
-  keywords?: string;
+  /** Older rows may still hold a comma-separated string. */
+  keywords?: string[] | string;
   author?: string;
   baseUrl?: string;
   ogSiteName?: string;
@@ -20,6 +21,8 @@ export interface SiteSeo {
 export interface Profile {
   name: string;
   designation: string;
+  /** Hero heading, one entry per line (e.g. ["Senior", "Software", "Engineer."]). */
+  headlineLines: string[];
   email: string | null;
   location: string | null;
   githubUsername: string | null;
