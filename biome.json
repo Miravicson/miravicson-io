@@ -7,7 +7,13 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!public", "!**/*.md", "!next-env.d.ts"]
+    "includes": [
+      "**",
+      "!public",
+      "!**/*.md",
+      "!next-env.d.ts",
+      "!supabase/config.jsonc"
+    ]
   },
   "formatter": {
     "enabled": true,
