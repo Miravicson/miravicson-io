@@ -22,10 +22,27 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 | New migration | `pnpm db:new <name>`, then `pnpm db:reset`, `pnpm db:test`, `pnpm db:types` |
 | Regenerate DB types | `pnpm db:types` (writes `lib/supabase/database.types.ts`) |
 
-- Database changes are SQL migrations in `supabase/migrations/`. Never edit an applied migration; add a new one. Every new table needs RLS and a test in `supabase/tests/database/`. Never run `supabase db push` or other commands against the production project without the user's explicit go-ahead.
+- Changes to `supabase/config.jsonc` (auth, storage, ports) need `pnpm db:stop && pnpm db:start`; `db:reset` does not reload them.
 - There is no app test suite. To verify a change, run `tsc` and `pnpm check`, build, then smoke-test the routes with `curl` against `next start` on a spare port. Check status codes, not just that the page renders.
 - Biome is the only linter/formatter: double quotes, semicolons, 2 spaces, 80 columns. ESLint and Prettier were removed, so don't add them back. `pnpm check` should report 0 errors. There are known warnings, tracked in `DEPENDENCY_UPGRADE_STATE.md`.
 - `next build` rewrites `next-env.d.ts`. Don't commit that change.
+
+## Database workflow (production safety)
+
+- **Dev never touches production.** `.env.development.local` (git-ignored, created from `pnpm exec supabase status`) points `pnpm dev` at the local stack. Next loads it before `.env.local` only when `NODE_ENV=development`, so `pnpm build` / `next start` keep using production. If it's missing, `pnpm dev` silently uses production: recreate it first.
+- **Scripts that write data** (`scripts/*.mts`) call `ensureWritableTarget()` from `scripts/lib/target.mts`. The local stack is allowed. Anything else needs `--production` **and** the project ref, typed at the prompt or passed as `CONFIRM_PROJECT_REF`.
+- **Migrations** are numbered SQL files in `supabase/migrations/`. Supabase records applied versions per database (`supabase_migrations.schema_migrations`), and `db push` applies only new files in order, each file in one transaction.
+  - Never edit a migration that has already reached production; add a new one.
+  - No schema changes in the dashboard. If one happens, capture it with `supabase db diff --linked -f <name>`.
+  - Every new table needs RLS plus a pgTAP test in `supabase/tests/database/`.
+  - Breaking changes use expand → contract: add the new shape and deploy code that uses it, then remove the old shape in a later migration. A migration must work with the code that is live at the time.
+- **Releasing a schema change:**
+  1. Local: `pnpm db:reset && pnpm db:test && pnpm db:lint && pnpm db:types`, then the app checks.
+  2. PR: include the output of `pnpm exec supabase db push --dry-run`.
+  3. Before pushing: `pnpm exec supabase db dump --linked -f <backup>.sql` and `--data-only` (the Free plan has no point-in-time restore).
+  4. `pnpm exec supabase db push`, **only with the user's explicit go-ahead**, just before merging the code that needs it.
+  5. Merge; Vercel deploys.
+- **Never** run `db push`, `db reset --linked`, `db dump`, or any command against the production project, or point a script at it, without the user's explicit go-ahead in the current conversation.
 
 ## Layout
 

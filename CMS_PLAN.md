@@ -386,6 +386,15 @@ Then compare screenshots before and after, and fix anything left over in the edi
 - Changed: `lib/supabase/proxy.ts` (`PROTECTED_ROUTES`), `next.config.ts` (`remotePatterns`), `app/(home)/articles/[slug]/page.tsx` and `mdx.tsx` (replaced by a renderer), the 10 consumers of `data.ts`, `app/layout.tsx`
 - Reused: `lib/supabase/{server,client}.ts`, `components/ui/*`, `app/(home)/articles/components/*` (become the renderer targets), `ArticleList` in `app/(home)/articles/articles.ts`
 
+## Database workflow and production safety
+
+- **Development uses the local stack.** `.env.development.local` points `pnpm dev` at it. Builds and production keep `.env.local`.
+- **Write scripts need confirmation for production:** `--production` plus the project ref (`scripts/lib/target.mts`).
+- **Production schema changes only through `supabase db push`,** after a dry-run in the PR and a backup dump, and only with explicit approval.
+- **Order:** push migrations just before merging the code that needs them. Breaking changes use expand → contract.
+- Full procedure: `CLAUDE.md` "Database workflow".
+- **Later options:** a staging project (the Free plan allows two active projects), and a GitHub Action that runs `db test` and posts the dry-run on PRs.
+
 ## Verification (every phase)
 - `pnpm exec tsc --noEmit`, `pnpm check`, `pnpm build`, then `next start` on a spare port and `curl` all routes (status codes and 404s).
 - **RLS tests** (SQL or a small script against local Supabase):
@@ -460,4 +469,5 @@ None blocking. Phase 8 (AI) needs an LLM provider and model chosen when it start
 | 2026-12-05 | 0 | Styling decided: Tailwind v4 + CSS Modules | — |
 | 2026-12-05 | 0 | Blog component registry + MDXEditor; blog data model (series, scheduling, redirects, revisions, search, feeds); portability section, `lib/storage` providers | — |
 | 2026-12-05 | 1 | Supabase CLI 3.5.0 + `supabase/` (config, 5 migrations: core, cv, blog, rls, storage); `is_admin()`; RLS on all 29 tables; `media` bucket (20 MiB, images + PDF); typed clients; `lib/supabase/public.ts`; `lib/storage` (provider interface, Supabase provider, `mediaUrl`, `media:` refs); Storage host in `images.remotePatterns`; `scripts/set-admin.mts`; `db:*` scripts | `db lint` clean · pgTAP 37/37 · API end-to-end 12/12 (anon / non-admin / admin, uploads, mime limits, public URL) · tsc ✅ · `pnpm check` 0 errors (42 known warnings) · build ✅ · routes unchanged |
+| 2026-12-05 | 1 | Production-safety guards: `.env.development.local` → local stack for `pnpm dev`; `scripts/lib/target.mts` (`--production` + project-ref confirmation); `tsconfig` now type-checks `scripts/*.mts`; database workflow documented | Next env loader: dev → `127.0.0.1:54321`, build → production ✅ · guard: 3 refusal cases exit 2, local allowed ✅ · fresh reset → db lint clean, pgTAP 37/37, API 12/12 ✅ · local sign-up rejected after restart ✅ · tsc ✅ · check 0 errors ✅ · build (production storage host, local IPs off) ✅ · routes unchanged ✅ |
 | 2026-12-05 | 0 | CV-grade data model (organisations, roles, highlights, skills + tags, lenses, variants, JSON Resume); Phases 7–8 added | — |
