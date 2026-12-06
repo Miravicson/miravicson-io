@@ -60,6 +60,32 @@ If the Supabase variables are missing, the public site still works and the auth 
 | `pnpm db:env` | Write `.env.development.local` from the running local stack (`--force` to overwrite) |
 | `pnpm db:seed` | Copy the content in `lib/data/data.ts` into the database. Only inserts missing rows, so it never undoes your edits (`--overwrite` resets them) |
 | `pnpm db:lint` / `pnpm db:new <name>` | Lint the schema / create a new migration file |
+| `pnpm test` / `pnpm test:watch` | Unit tests (Vitest) |
+| `pnpm test:e2e` | Browser tests (Playwright) against a production build on the local stack |
+| `pnpm test:empty-build` | Build and serve with no published posts, then check the blog still works |
+
+## Tests
+
+Everything runs locally; there is no CI job. The browser tests need the local
+Supabase stack (`pnpm db:start`, then `pnpm db:env`) and Google Chrome.
+
+- **Unit** (`tests/unit`, Vitest): the Markdown pipeline and its sanitising,
+  feed HTML, post lists, dates, form schemas. Fast, no database.
+- **Browser** (`tests/e2e`, Playwright): the admin (profile, SEO, links,
+  projects, experience, skills, media, posts, CV data), the public blog,
+  navigation caching, and HTTP checks (status codes, 404s, redirects, feeds,
+  sitemap, robots). A run:
+  1. seeds `e2e-…` fixture rows and builds the site (`next build`), because
+     public pages are prerendered from the database;
+  2. serves it on port 3107 and signs in test users (`e2e-…@example.test`,
+     created on the local stack);
+  3. removes every fixture row at the end, even after a failure.
+
+  Tests that edit real rows (profile, SEO, project order) put them back. One
+  run takes about 3 minutes, 2 of them waiting for a scheduled post to go
+  live. `pnpm test:e2e tests/e2e/blog.spec.ts` runs one file; the HTML report
+  is in `playwright-report/`.
+- **Database** (`supabase/tests/database`, pgTAP): `pnpm db:test`.
 
 ## Supabase: development and production
 
