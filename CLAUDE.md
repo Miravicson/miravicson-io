@@ -42,7 +42,7 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
   1. Local: `pnpm db:reset && pnpm db:test && pnpm db:lint && pnpm db:types`, then the app checks.
   2. PR: include the output of `pnpm exec supabase db push --remote --dry-run`. Supabase CLI 3.x commands target the **local** stack unless given `--remote` (`--linked` is deprecated). Check the `Target:` line in every output.
   3. Before pushing: `pnpm exec supabase db dump --remote -f backups/<timestamp>-prod-schema.sql`, and again with `--data-only`. `backups/` is git-ignored because dumps can hold personal data. The Free plan has no point-in-time restore.
-  4. `pnpm exec supabase db push --remote`, **only with the user's explicit go-ahead**, just before merging the code that needs it.
+  4. `pnpm exec supabase db push --remote`, **only with the user's explicit go-ahead**, just before merging the code that needs it. Without a TTY the push stops at its confirmation prompt yet still prints "Finished supabase db push"; add `--yes` (after the go-ahead), then confirm with `migration list --remote` that every local version has a remote match.
   5. Merge; Vercel deploys.
 - **Never** run `db push --remote`, `db reset --remote`, `db dump --remote`, or any command against the production project, or point a script at it, without the user's explicit go-ahead in the current conversation.
 

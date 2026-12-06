@@ -8,7 +8,7 @@ Branch: `feat/supabase-cms` (cut from `main` @ `4869872` on 2026-12-05). Each ph
 | --- | --- | --- |
 | 0 | Branch + written plan | DONE |
 | 1 | Foundation: Supabase CLI, migrations, RLS, storage bucket, types | DONE (production schema applied 2026-12-05) |
-| 2 | Read layer + seed from `lib/data/data.ts` (no visible change) | DONE locally (branch `feat/cms-2-read-layer`); production migration + seed pending |
+| 2 | Read layer + seed from `lib/data/data.ts` (no visible change) | DONE locally (branch `feat/cms-2-read-layer`); production migration applied, production seed pending |
 | 3 | Admin area (`/admin`) | TODO |
 | S | Styling consolidation: Tailwind v4 + CSS Modules (plain CSS or SCSS) | TODO (decided) |
 | 4 | Blog: component registry, MDXEditor (visual ⇄ Markdown), feed features, MDX migration | TODO |
@@ -482,4 +482,5 @@ None blocking. Phase 8 (AI) needs an LLM provider and model chosen when it start
 | 2026-12-05 | 1 | Production-safety guards: `.env.development.local` → local stack for `pnpm dev`; `scripts/lib/target.mts` (`--production` + project-ref confirmation); `tsconfig` now type-checks `scripts/*.mts`; database workflow documented | Next env loader: dev → `127.0.0.1:54321`, build → production ✅ · guard: 3 refusal cases exit 2, local allowed ✅ · fresh reset → db lint clean, pgTAP 37/37, API 12/12 ✅ · local sign-up rejected after restart ✅ · tsc ✅ · check 0 errors ✅ · build (production storage host, local IPs off) ✅ · routes unchanged ✅ |
 | 2026-12-05 | 1 | Production: backup taken (`backups/20261205-203716-prod-*.sql`, project was empty apart from Supabase's `rls_auto_enable()` event trigger); `db push --remote` applied the 5 migrations | `migration list --remote` matches local ✅ · `db lint --remote` clean ✅ · public-key probes: profile/posts readable (empty), `profile_private` read and tag insert refused (42501), upload to `media` refused by RLS, bucket exists ✅ |
 | 2026-12-05 | 2 | Read layer, seed script, `cover_image_id` migration, consumers switched | local: `db:test` 37/37 ✅ · seed twice, no duplicates ✅ · build against local stack ✅ · HTML identical to baseline on 7/8 routes, `/` differs only by the two intended fixes ✅ · 404s and `/protected` redirect unchanged ✅ · no phone/address in client JS ✅ |
+| 2026-12-05 | 2 | Production: backup `backups/20261205-211345-prod-*.sql`; `db push --remote --yes` applied `20261206120000_project_cover.sql` (a first push without `--yes` stopped silently at the prompt) | `migration list --remote` 6/6 matched ✅ · `db lint --remote` clean ✅ · `projects.cover_image_id` readable with the public key ✅ · **seed pending** |
 | 2026-12-05 | 0 | CV-grade data model (organisations, roles, highlights, skills + tags, lenses, variants, JSON Resume); Phases 7–8 added | — |

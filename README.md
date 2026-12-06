@@ -145,7 +145,7 @@ TS=$(date +%Y%m%d-%H%M%S)                        # backup first (the Free plan h
 pnpm exec supabase db dump --remote -f backups/$TS-prod-schema.sql
 pnpm exec supabase db dump --remote --data-only -f backups/$TS-prod-data.sql
 
-pnpm exec supabase db push --remote              # apply
+pnpm exec supabase db push --remote              # apply (asks to confirm; --yes when not in a terminal)
 pnpm exec supabase migration list --remote       # verify: every local migration has a remote match
 pnpm exec supabase db lint --remote --level warning
 ```
