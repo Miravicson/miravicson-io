@@ -7,7 +7,7 @@ Branch: `feat/supabase-cms` (cut from `main` @ `4869872` on 2026-12-05). Each ph
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 0 | Branch + written plan | DONE |
-| 1 | Foundation: Supabase CLI, migrations, RLS, storage bucket, types | TODO |
+| 1 | Foundation: Supabase CLI, migrations, RLS, storage bucket, types | DONE locally (branch `feat/cms-1-foundation`); production migration pending |
 | 2 | Read layer + seed from `lib/data/data.ts` (no visible change) | TODO |
 | 3 | Admin area (`/admin`) | TODO |
 | S | Styling consolidation: Tailwind v4 + CSS Modules (plain CSS or SCSS) | TODO (decided) |
@@ -196,6 +196,16 @@ Admin browser ──(upload, RLS: admin only)──► Supabase Storage bucket "
 - Add `lib/storage/`: a `StorageProvider` interface (`upload`, `remove`, `publicUrl`, `createSignedUploadUrl`) with a `supabase` implementation and an `external` (read-only URL) implementation, plus `mediaUrl(media)` that dispatches on `media.provider`. An `s3` implementation (AWS SDK) can be added later without touching content.
 - Vercel: connect the Supabase Vercel integration (or set the env vars by hand) for Production and Preview. Add `SUPABASE_SECRET_KEY` as a **server-only** env var; it's used only to read drafts in draft mode.
 - `next.config.ts`: add the Supabase Storage host (`<ref>.supabase.co/storage/v1/object/public/**`) to `images.remotePatterns`. Keep Cloudinary.
+
+**Phase 1 implementation notes**
+- **Schema additions beyond the plan:**
+  - `profile_private` (admin-only phone and address). The phone was previously shipped to every visitor inside the client JS bundle.
+  - `social_links` table, instead of jsonb.
+  - `project_highlights`.
+  - `profile.resume_url` for the current Google Drive link.
+- **Storage:** the "external" provider is handled inside `mediaUrl()` rather than as a separate provider object, because external files are read-only.
+- **Cloudinary:** `next.config.ts` keeps the Cloudinary pattern until Phase 5.
+- **Local Supabase config:** sign-ups are off. Production must be switched off in the dashboard (Authentication → Sign In / Providers → "Allow new users to sign up").
 
 ### Phase 2: Read layer + seed (site renders from the DB, no visible change)
 - One-off seed script `scripts/seed-from-data.ts` copies `lib/data/data.ts` into the tables. Media rows get `external_url` pointing at the existing Cloudinary and `public/` URLs.
@@ -449,4 +459,5 @@ None blocking. Phase 8 (AI) needs an LLM provider and model chosen when it start
 | 2026-12-05 | 0 | Icon approach decided; posts switched to Markdown (Shiki, Mermaid); styling consolidation proposed (Phase S) | — |
 | 2026-12-05 | 0 | Styling decided: Tailwind v4 + CSS Modules | — |
 | 2026-12-05 | 0 | Blog component registry + MDXEditor; blog data model (series, scheduling, redirects, revisions, search, feeds); portability section, `lib/storage` providers | — |
+| 2026-12-05 | 1 | Supabase CLI 3.5.0 + `supabase/` (config, 5 migrations: core, cv, blog, rls, storage); `is_admin()`; RLS on all 29 tables; `media` bucket (20 MiB, images + PDF); typed clients; `lib/supabase/public.ts`; `lib/storage` (provider interface, Supabase provider, `mediaUrl`, `media:` refs); Storage host in `images.remotePatterns`; `scripts/set-admin.mts`; `db:*` scripts | `db lint` clean · pgTAP 37/37 · API end-to-end 12/12 (anon / non-admin / admin, uploads, mime limits, public URL) · tsc ✅ · `pnpm check` 0 errors (42 known warnings) · build ✅ · routes unchanged |
 | 2026-12-05 | 0 | CV-grade data model (organisations, roles, highlights, skills + tags, lenses, variants, JSON Resume); Phases 7–8 added | — |

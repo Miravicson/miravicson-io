@@ -15,8 +15,15 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 | Serve the build | `pnpm exec next start -p <port>` |
 | Type-check | `pnpm exec tsc --noEmit` |
 | Lint + format check | `pnpm check` (Biome; `pnpm check:fix` to apply) |
+| Local Supabase (needs Docker) | `pnpm db:start` / `pnpm db:stop` |
+| Apply migrations locally | `pnpm db:reset` (wipes the **local** DB only) |
+| Database tests (pgTAP) | `pnpm db:test` (`supabase/tests/database/*.test.sql`) |
+| Schema lint | `pnpm db:lint` |
+| New migration | `pnpm db:new <name>`, then `pnpm db:reset`, `pnpm db:test`, `pnpm db:types` |
+| Regenerate DB types | `pnpm db:types` (writes `lib/supabase/database.types.ts`) |
 
-- There is no test suite. To verify a change, run `tsc` and `pnpm check`, build, then smoke-test the routes with `curl` against `next start` on a spare port. Check status codes, not just that the page renders.
+- Database changes are SQL migrations in `supabase/migrations/`. Never edit an applied migration; add a new one. Every new table needs RLS and a test in `supabase/tests/database/`. Never run `supabase db push` or other commands against the production project without the user's explicit go-ahead.
+- There is no app test suite. To verify a change, run `tsc` and `pnpm check`, build, then smoke-test the routes with `curl` against `next start` on a spare port. Check status codes, not just that the page renders.
 - Biome is the only linter/formatter: double quotes, semicolons, 2 spaces, 80 columns. ESLint and Prettier were removed, so don't add them back. `pnpm check` should report 0 errors. There are known warnings, tracked in `DEPENDENCY_UPGRADE_STATE.md`.
 - `next build` rewrites `next-env.d.ts`. Don't commit that change.
 
@@ -26,6 +33,11 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 - `app/not-found.tsx`: 404 page for unmatched URLs. It reuses the `(home)` layout and 404 UI, because `(home)/not-found.tsx` only covers routes inside that group.
 - `app/auth/*`, `app/protected/`: Supabase auth pages from the starter.
 - `proxy.ts` → `lib/supabase/proxy.ts`: Next 16's "Proxy" (formerly middleware). It refreshes the Supabase session and redirects logged-out users only on routes listed in `PROTECTED_ROUTES`. Every other route is public.
+- **Content system (in progress, see `CMS_PLAN.md`):** content is moving into Supabase Postgres + Storage.
+  - Layering rule: pages and components never import `@supabase/*`. They read through `lib/content/*`, and files go through `lib/storage/*`. Only those modules and `lib/supabase/*` know Supabase exists.
+  - `lib/supabase/public.ts` is the cookie-less read client (safe inside `"use cache"`). `lib/supabase/server.ts` / `client.ts` carry the user session.
+  - Access rules: RLS on every table. `public.is_admin()` (JWT `app_metadata.role = admin`) is the only admin check. Make a user admin with `node scripts/set-admin.mts <email>` (needs `SUPABASE_URL` and `SUPABASE_SECRET_KEY`).
+  - Files are referenced as `media:<id>`. `mediaUrl()` in `lib/storage` is the only place that turns a media row into a URL.
 - `lib/posts.ts`: reads articles from `public/posts/*.mdx` (front matter via `gray-matter`). `getPost(slug)` returns `null` for unknown slugs, and the page calls `notFound()`.
 - `app/(home)/articles/[slug]/mdx.tsx`: renders posts with `next-mdx-remote` v6. `blockJS: false` is deliberate, because the posts pass JS props such as `list={[...]}`. `blockDangerousJS` stays on.
 - `lib/data/data.ts`: site content and SEO data.

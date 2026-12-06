@@ -36,6 +36,7 @@ pnpm dev                     # http://localhost:3000
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable (anon) key |
 | `GITHUB_AUTH_TOKEN` | GitHub token for fetching the latest repositories |
+| `SUPABASE_SECRET_KEY` | Server-only Supabase secret key (admin script; draft previews later). Never expose it with `NEXT_PUBLIC_` |
 
 If the Supabase variables are missing, the public site still works and the auth check in the proxy is skipped.
 
@@ -48,6 +49,10 @@ If the Supabase variables are missing, the public site still works and the auth 
 | `pnpm start` | Serve the production build |
 | `pnpm check` | Biome lint + format check (`pnpm check:fix` to apply fixes) |
 | `pnpm lint` / `pnpm format` | Lint only / format only |
+| `pnpm db:start` / `pnpm db:stop` | Start / stop the local Supabase stack (Docker) |
+| `pnpm db:reset` | Recreate the local database from `supabase/migrations` |
+| `pnpm db:test` | Run the database tests (access rules, triggers) |
+| `pnpm db:types` | Regenerate `lib/supabase/database.types.ts` |
 
 ## Project structure
 
