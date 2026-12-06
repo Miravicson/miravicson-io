@@ -11,7 +11,7 @@ Branch: `feat/supabase-cms` (cut from `main` @ `4869872` on 2026-12-05). Each ph
 | 2 | Read layer + seed from `lib/data/data.ts` (no visible change) | TODO |
 | 3 | Admin area (`/admin`) | TODO |
 | S | Styling consolidation: Tailwind v4 + CSS Modules (plain CSS or SCSS) | TODO (decided) |
-| 4 | Markdown posts (code highlighting, Mermaid) + MDX migration | TODO |
+| 4 | Blog: component registry, MDXEditor (visual ⇄ Markdown), feed features, MDX migration | TODO |
 | 5 | Gradual Cloudinary → Supabase Storage migration | TODO |
 | 7 | CV from data: CV sections, skills/tags, lenses, `/cv` + PDF + JSON Resume | TODO |
 | 8 | Job-description-tailored CV (AI) | LATER |
@@ -42,7 +42,9 @@ Supabase is only used for auth, from the starter kit. It has no tables and no st
 - Styling: **Tailwind v4 + CSS Modules** (plain CSS or SCSS), see Phase S.
 - Career data is modelled for **CV generation**: role-focused lenses now, job-description-tailored variants later (see CV data model).
 - Tech stack icons: icon references stored in the CMS and drawn by code (Iconify), with uploads as a fallback. See "Icons" (**decided**).
-- Blog posts are authored in **Markdown**, with code highlighting and Mermaid diagrams (see Phase 4).
+- Blog posts are stored as **Markdown with directives**. Every blog element is a component in a **registry** whose rendering you can customise, edited in **MDXEditor**, which switches between visual, Markdown and diff views (see Phase 4).
+- Posts get a full blog-feed model: tags, series, scheduling, reading time, search, RSS, slug redirects, revisions (see "Blog data model").
+- **Portability:** no direct Supabase calls outside `lib/content`, `lib/storage` and `lib/supabase`. Files are referenced by `media:<id>` and go through a storage-provider module (see "Portability and lock-in").
 
 ## Architecture
 
@@ -55,16 +57,64 @@ Admin browser ──(upload, RLS: admin only)──► Supabase Storage bucket "
 ```
 
 - **Reads** go through a cookie-less Supabase client that uses the publishable key. This is required because `"use cache"` functions can't read cookies. RLS only exposes published content to this client. Public pages stay static or partially prerendered and fast.
+- **Layering rule:** pages and components never import `@supabase/*`. They call `lib/content/*` for data and `lib/storage/*` for files. These modules, plus `lib/supabase/*`, are the only places that know Supabase exists.
 - **Writes** happen only in Server Actions under `/admin`, using the cookie-based server client (`lib/supabase/server.ts`). The real guarantee is RLS: only the admin role can write. After each save the action calls `updateTag()`, so changes appear immediately (Next 16.5 API: `updateTag` in Server Actions, `revalidateTag(tag, 'max')` elsewhere).
 
 ## Data model (SQL migrations in `supabase/migrations/`)
 
 | Table | Key columns | Replaces |
 |---|---|---|
-| `media` | `id`, `bucket`, `path`, `external_url` (legacy Cloudinary), `alt`, `width`, `height`, `mime`, `size`, `created_at` | Registry of every image and file. `external_url` lets Cloudinary items keep working until they're moved. |
+| `media` | `id`, `provider` (`supabase`/`s3`/`external`), `bucket`, `path`, `external_url` (legacy Cloudinary / `public/`), `alt`, `caption`, `width`, `height`, `mime`, `size`, `checksum`, `created_at` | Registry of every image and file. Content refers to files only as `media:<id>`. `provider` + `lib/storage` decide the URL, so files can move between providers without editing content. |
 | `profile` (single row) | `name`, `designation`, `avatar_id`/`avatar_small_id` → media, `email`, `phone`, `address`, `about_title`, `about_md` (Markdown text), `current_project`, `current_project_url`, `resume_id` → media, `socials` jsonb, `seo` jsonb | `userData` top-level fields, `about`, `SEO`, `socialLinks`, `resumeUrl` |
 | `experiences`, `projects`, `skills` + CV tables | See **CV data model** below | `experience[]`, `projects[]`, `selectedProjects[]`, the tech-stack list in `components/tech-stack-thumbnail.tsx` |
-| `posts` | `slug` (unique), `title`, `excerpt`, `body_md` text (Markdown, the source of truth), `cover_id`/`thumbnail_id` → media, `tags` text[], `status` (`draft`/`published`), `published_at`, `updated_at`, `seo` jsonb | `public/posts/*.mdx` |
+| `posts` + blog tables | See **Blog data model** below | `public/posts/*.mdx` |
+
+### Blog data model
+
+**`posts`**
+
+| Column | Purpose |
+| --- | --- |
+| `id`, `slug` (unique) | URL `/articles/<slug>`. Changing a slug records the old one in `post_slug_redirects` |
+| `title`, `subtitle`, `excerpt` | Feed card and meta description. If `excerpt` is empty, it's generated from the first paragraph on save |
+| `body_md` | Markdown + directives, the source of truth (see Phase 4) |
+| `cover_id` → media, `cover_alt` | Header image and feed thumbnail |
+| `og_image_id` → media (optional) | Social card. If empty, a card is generated with `opengraph-image.tsx` (title + cover) |
+| `status` (`draft`/`scheduled`/`published`/`archived`) | `scheduled` = published with a future `published_at`. `archived` = hidden from feeds but still reachable by URL (with a banner) |
+| `published_at`, `content_updated_at`, `created_at`, `updated_at` | `content_updated_at` changes only on real body edits and shows as "Updated on …". `updated_at` changes on every save |
+| `reading_time_min`, `word_count` | Computed on save from `body_md` |
+| `is_featured`, `featured_rank` | Pinned at the top of the feed / on the home page |
+| `series_id` → series, `series_order` | Multi-part posts with "Part 2 of 4" and previous/next links |
+| `show_toc` | Table of contents built from the headings (not stored) |
+| `canonical_url` | For cross-posts (dev.to, Medium, Hashnode): this is where search engines should send credit |
+| `seo_title`, `seo_description`, `noindex` | Overrides for search engines |
+| `show_on_cv` | Listed under "Publications" on the CV |
+| `has_mermaid`, `has_code` | Computed on save, so pages only load the Mermaid script and copy-button code when needed |
+| `search` (generated `tsvector` over title, subtitle, excerpt, body + GIN index) | Postgres full-text search, free-plan friendly |
+
+**Related tables**
+
+| Table | Key columns | Purpose |
+| --- | --- | --- |
+| `tags` (shared) | `group = topic` rows | Blog topics share the `tags` table with skills, so a post tagged `backend` connects to backend skills |
+| `post_tags` | `post_id`, `tag_id`, `sort_order` | Topics on a post; tag pages `/articles/tags/<tag>` |
+| `post_skills` | `post_id`, `skill_id` | Links articles to skills, for "articles about PostgreSQL" and evidence in the CV |
+| `series` | `slug`, `title`, `description_md`, `cover_id` | Series pages `/articles/series/<slug>` |
+| `post_slug_redirects` | `old_slug` (unique), `post_id` | Old URLs answer with a permanent redirect (308) instead of a 404 |
+| `post_revisions` | `post_id`, `title`, `body_md`, `created_at`, `note` | Snapshot on every publish and manual save; view or restore older versions in the admin. A retention limit keeps the newest N |
+
+**Feed features (Phase 4)**
+- **Articles page:** featured posts first, then published posts grouped by year (reuses `ArticleList.groupByYear`), with cover, reading time, topics and date on each card. Includes topic and series filters, and pagination or "load more" once there are more than about 20 posts.
+- **Post page:** reading time, published and "updated" dates, topics, series navigation, table of contents, previous/next post, and **related posts** (most shared topics, then skills, then most recent).
+- **Search:** `/articles?q=` using the `search` column.
+- **Syndication:**
+  - Feeds at `/feed.xml` (RSS) and `/feed.json` (JSON Feed), with the full rendered body, built from the same renderer.
+  - `app/sitemap.ts` replaces the stale `public/sitemap.xml` and `utils/generateSiteMap.js`, which targets the old `pages/` directory. `app/robots.ts` is generated from code too.
+  - Article pages get JSON-LD `BlogPosting` structured data.
+- **Scheduled publishing:** RLS and the read layer show a post only when `status in (published, scheduled)` and `published_at <= now()`.
+  - Cached pages don't notice the time passing on their own. So the daily GitHub Action, or an hourly one if needed, calls a secret-protected `/api/revalidate` route that runs `revalidateTag('posts', 'max')`.
+  - Publishing in the admin refreshes immediately with `updateTag`.
+- **Later, not planned now:** view counts (an RPC with rate limiting, or Vercel Analytics), comments (giscus, using GitHub Discussions), newsletter.
 
 ### CV data model
 
@@ -143,12 +193,13 @@ Admin browser ──(upload, RLS: admin only)──► Supabase Storage bucket "
 - Add the Supabase CLI as a dev dependency and run `supabase init`. Migrations and `seed.sql` live in the repo. Develop locally with `supabase start` (needs Docker).
 - Create **all** tables, including the CV data model, so Phase 2 seeds roles, highlights and skills straight into their final shape. Also create `is_admin()`, RLS policies and the storage bucket and policies listed above.
 - Generate types. Add `lib/supabase/public.ts`, a cookie-less read client.
+- Add `lib/storage/`: a `StorageProvider` interface (`upload`, `remove`, `publicUrl`, `createSignedUploadUrl`) with a `supabase` implementation and an `external` (read-only URL) implementation, plus `mediaUrl(media)` that dispatches on `media.provider`. An `s3` implementation (AWS SDK) can be added later without touching content.
 - Vercel: connect the Supabase Vercel integration (or set the env vars by hand) for Production and Preview. Add `SUPABASE_SECRET_KEY` as a **server-only** env var; it's used only to read drafts in draft mode.
 - `next.config.ts`: add the Supabase Storage host (`<ref>.supabase.co/storage/v1/object/public/**`) to `images.remotePatterns`. Keep Cloudinary.
 
 ### Phase 2: Read layer + seed (site renders from the DB, no visible change)
 - One-off seed script `scripts/seed-from-data.ts` copies `lib/data/data.ts` into the tables. Media rows get `external_url` pointing at the existing Cloudinary and `public/` URLs.
-- `lib/content/{profile,projects,experience,tech-stack,posts}.ts`: typed getters using `"use cache"`, `cacheTag(...)` (e.g. `profile`, `projects`, `posts`, `post:<slug>`) and `cacheLife('max')`. A `mediaUrl(media)` helper returns the Storage public URL, or `external_url` for items not migrated yet.
+- `lib/content/{profile,projects,experience,tech-stack,posts}.ts`: typed getters using `"use cache"`, `cacheTag(...)` (e.g. `profile`, `projects`, `posts`, `post:<slug>`) and `cacheLife('max')`. URLs come from `mediaUrl()` in `lib/storage` (Phase 1).
 - Switch every `data.ts` consumer to use these getters. Server components fetch the data and pass it as props to the 4 client components (`about-me`, `selected-projects`, `latest-code`, `navbar`). Also update `app/layout.tsx` metadata and `seo-provider`.
 - **Done when:** production HTML for all routes is the same as before (the same before/after diff method used in the dependency upgrade).
 
@@ -193,55 +244,97 @@ Other problems:
 - Add `/admin` to `PROTECTED_ROUTES` in `lib/supabase/proxy.ts`. `app/admin/layout.tsx` also checks `is_admin` on the server and calls `notFound()` for anyone else.
 - Pages:
   - Dashboard
-  - Posts: list, create, edit, publish/unpublish
+  - Posts: list with status filters (draft/scheduled/published/archived), create, edit (MDXEditor arrives in Phase 4), schedule, publish/unpublish, feature, revision history with restore
+  - Topics (tags) and series
   - Profile & About
-  - Experience
+  - Experience (roles, highlights, skills; full CV editors in Phase 7)
   - Projects: drag to reorder, toggle "featured"
-  - Tech stack
-  - Media library: upload, alt text, list, delete with an in-use check
+  - Skills (replaces "tech stack"): tags, aliases, icon picker, "show in tech stack"
+  - Media library: upload, alt text and captions, list, delete with an in-use check (scans `media:` refs in posts and foreign keys)
 - Forms use Server Actions with zod validation, and call `updateTag` after each write. The UI reuses `components/ui` (shadcn), adding form, textarea, dialog and table components as needed.
-- Uploads go straight from the browser to Storage (`lib/supabase/client.ts`, protected by RLS). The browser reads width and height, then a Server Action inserts the `media` row.
+- Uploads go straight from the browser to Storage through `lib/storage` (Supabase provider, protected by RLS). The browser reads width and height, then a Server Action inserts the `media` row.
 
-### Phase 4: Markdown posts (code, Mermaid) + MDX migration
-- **Format:** posts are stored as Markdown (`posts.body_md`): CommonMark + GFM (tables, task lists, strikethrough, footnotes). Markdown is portable and tool-agnostic, so the content isn't tied to an editor. A WYSIWYG editor that reads and writes Markdown (such as Milkdown) can be added later without migrating any content.
-- **Editor (admin):** a CodeMirror 6 Markdown editor with a toolbar (bold, link, heading, code block, Mermaid block, image) and a **side-by-side live preview** that uses the same renderer as the public page.
-  - Images can be pasted, dragged in, or picked from the media library. They are uploaded to Storage and inserted as `![alt](media:<uuid>)`.
-  - Because of the `media:` reference, posts never contain raw storage URLs, so moving files from Cloudinary to Storage never requires editing posts.
-- **Rendering (server):** a unified pipeline: `remark-parse` → `remark-gfm` → a highlight plugin (`==text==` → `<mark>`, which replaces `ArticleHighlight`) → `remark-rehype` → `rehype-sanitize` (raw HTML disabled or allow-listed) → Shiki for code → `hast-util-to-jsx-runtime`. The last step maps elements to the existing article components:
+### Phase 4: Blog components, MDXEditor, feed + MDX migration
 
-  | Element | Renders as |
-  | --- | --- |
-  | `p` | `ArticleParagraph` |
-  | `h2`/`h3` | `ArticleHeader` |
-  | `ul`/`ol` | `ArticleBullet` / `ArticleOrderedList` |
-  | `img` | `ArticleImage` with `next/image` (resolves `media:` refs and stored width/height) |
-- **Code blocks:** highlighted by **Shiki** on the server, with dual light/dark themes switched by CSS variables, so no highlighting JavaScript is sent to the browser. Supports a language label, a copy button (a small client component), and line highlighting through `rehype-pretty-code` syntax. This replaces `react-syntax-highlighter`.
-- **Mermaid:** ` ```mermaid ` fences skip Shiki and render as a `<Mermaid>` client component.
-  - The `mermaid` library is loaded lazily, and only on posts that contain a diagram. Diagrams re-render when the light/dark theme changes.
-  - The diagram source sits inside a `<pre>`, so there's readable text without JavaScript and for search engines.
-  - Considered but not chosen: rendering the SVG at save time. It sends no JS, but light/dark theming gets complicated and it needs a headless browser.
-- **Articles page:** `app/(home)/articles/[slug]/page.tsx` reads from `lib/content/posts.ts`. `generateStaticParams` returns the published slugs. Unknown slugs still call `notFound()` and must still return a real 404.
-- **Draft previews:** a "Preview" button in the post editor calls a Route Handler (`app/api/draft/route.ts`). It checks `is_admin` with the cookie session, then calls `draftMode().enable()` and redirects to `/articles/<slug>`.
-  - In draft mode, `"use cache"` getters re-run on every request (Next 16.5 behaviour) and can read `draftMode().isEnabled`, but not cookies. So drafts are read with a server-only client using `SUPABASE_SECRET_KEY`, and only when draft mode is on.
-  - Only an admin can turn draft mode on, because the bypass cookie is set by the admin-checked route.
-  - A banner on the page shows "Draft preview" with an "Exit" link (`/api/draft/disable`). Unpublished slugs return 404 for everyone else.
-- **Migration:** `scripts/migrate-mdx-posts.ts` converts the 4 MDX posts to Markdown and inserts them as published.
+**Storage format:** posts are stored as Markdown (`posts.body_md`): CommonMark + GFM (tables, task lists, strikethrough, footnotes), plus **directives** (`:name[…]{…}`, `::name{…}`, `:::name{…}`) for custom components. Content is **data, never code**: no MDX compiling, so nothing in the database can run JavaScript. Markdown is portable, so moving to another editor or platform keeps the posts.
 
-  | MDX | Becomes |
-  | --- | --- |
-  | Front matter | Columns |
-  | `<ArticleParagraph>` | Plain paragraph |
-  | `<ArticleHeader>` | `##` |
-  | `list={[...]}` components | Markdown lists |
-  | `<ArticleHighlight>` | `==…==` |
-  | `<SyntaxHighlighter>` | Fenced code |
-  | `<ArticleImage>` | Images uploaded to Storage, with `media:` refs |
+**Component registry:** every blog element lives in its own folder `lib/blog/components/<name>/`:
 
-  Then compare screenshots before and after, and fix anything left over in the editor.
-- Then remove `public/posts`, `lib/posts.ts`, `next-mdx-remote`, `@next/mdx`, the MDX page extensions and `react-syntax-highlighter`. `gray-matter` stays only as a dev dependency for the migration script, or is removed after it runs.
+| File | Purpose |
+| --- | --- |
+| `schema.ts` | zod schema of its attributes (e.g. `size: inline \| wide \| full`, `caption`) |
+| `syntax.ts` | how it's written in Markdown: a standard element, a directive, or a code-fence language |
+| `render.tsx` | server component that renders it on the site. **This is where you customise how an element looks or behaves** |
+| `editor.tsx` | how it appears and is edited inside MDXEditor (directive or code-block editor descriptor) |
+| `styles.module.css` | its styles (CSS Modules, from Phase S) |
+
+The registry (`lib/blog/registry.ts`) drives everything from one list:
+- the renderer's element → component map
+- the sanitiser allow-list (unknown directives render as plain text, never as HTML)
+- MDXEditor's "Insert" menu and directive descriptors
+- the admin "Components" help page (generated from the schemas)
+
+Adding a component means adding one folder.
+
+**Initial components**
+
+| Component | Markdown form | Notes |
+| --- | --- | --- |
+| Paragraph, heading, list, quote, link | Standard Markdown | Overrides the defaults; replaces `ArticleParagraph`, `ArticleHeader`, `ArticleBullet`, `ArticleOrderedList` |
+| Image / figure | `![alt](media:<id> "caption")` or `::image{id=… caption="…" size=wide}` | `next/image` with the stored width and height |
+| Highlight | `==text==` or `:highlight[text]{color=yellow}` | Replaces `ArticleHighlight` |
+| Code block | ` ```ts title="api.ts" {3-5} showLineNumbers ` | **Shiki** on the server with light/dark themes, a copy button (small client island), line highlights. Replaces `react-syntax-highlighter` |
+| Mermaid | ` ```mermaid ` | `<Mermaid>` client component, loaded lazily only when `has_mermaid`; re-themes on light/dark; source kept in `<pre>` for no-JS and search engines. Live preview in the editor |
+| Diagram | `::diagram{src=media:<id> caption="…"}` | Stored drawing, e.g. Excalidraw `.excalidraw` + exported SVG in Storage |
+| Table | GFM table | Responsive wrapper with horizontal scroll; optional `:::table{caption="…"}` |
+| Callout | `:::callout{type=note\|tip\|warning\|danger title="…"}` | Admonition box |
+| Embed | `::youtube{id=…}`, `::embed{url=…}` | Privacy-friendly lite embeds |
+| Maths (optional) | `$…$`, `$$…$$` | KaTeX rendered on the server |
+
+**Rendering pipeline (server):**
+1. `remark-parse` → `remark-gfm` → `remark-directive`
+2. A registry plugin validates each directive's attributes with its schema
+3. `remark-rehype` → `rehype-sanitize` (registry allow-list) → Shiki
+4. `hast-util-to-jsx-runtime` with the registry's component map
+5. On save, the same pipeline computes `reading_time_min`, `word_count`, `has_mermaid`, `has_code`, the default excerpt and the table of contents
+
+**Editor: [MDXEditor](https://mdxeditor.dev)** (browser-only; loaded with `next/dynamic`, `ssr: false`):
+- **Three views:** visual (WYSIWYG), Markdown source, and diff (compare with the last saved version). They switch without losing anything, because the stored format is Markdown.
+- **Built-in plugins:** headings, lists, quotes, links, images, tables, code blocks (CodeMirror), thematic break, toolbar.
+- **Registry components:** appear as directive descriptors, with visual editors where it helps (image picker from the media library, callout type selector, Mermaid code editor with live diagram preview).
+- **Images:** pasted, dropped or picked images upload through `lib/storage` and are inserted as `media:<id>`. Posts never contain storage URLs, so changing provider never requires editing posts.
+- **Preview:** a side-by-side or full "Preview" uses the real site renderer (a Server Action renders the Markdown), so what you see is exactly what ships.
+- **Fallback:** if MDXEditor proves incompatible with React 19.3 / Next 16.5, the fallback is Tiptap with its Markdown extension behind the same registry (only the `editor.tsx` adapters change). **Check compatibility first, in a spike PR.**
+
+**Pages:**
+- `app/(home)/articles/[slug]/page.tsx` reads from `lib/content/posts.ts`. `generateStaticParams` returns the published slugs.
+- Unknown slugs: check `post_slug_redirects` → `permanentRedirect()`, otherwise `notFound()`. A missing slug must still return a real 404.
+- Plus the feed features in "Blog data model": the articles feed, tag and series pages, search, RSS/JSON feeds, sitemap, robots, JSON-LD and OG images.
+
+**Draft previews:** a "Preview" button in the post editor calls a Route Handler (`app/api/draft/route.ts`). It checks `is_admin` with the cookie session, then calls `draftMode().enable()` and redirects to `/articles/<slug>`.
+- In draft mode, `"use cache"` getters re-run on every request (Next 16.5 behaviour) and can read `draftMode().isEnabled`, but not cookies. So drafts are read with a server-only client using `SUPABASE_SECRET_KEY`, and only when draft mode is on.
+- Only an admin can turn draft mode on, because the bypass cookie is set by the admin-checked route.
+- A banner on the page shows "Draft preview" with an "Exit" link (`/api/draft/disable`). Unpublished slugs return 404 for everyone else.
+
+**Migration:** `scripts/migrate-mdx-posts.ts` converts the 4 MDX posts and inserts them as published, keeping their original dates.
+
+| MDX | Becomes |
+| --- | --- |
+| Front matter | Columns |
+| `<ArticleParagraph>` | Plain paragraph |
+| `<ArticleHeader>` | `##` |
+| `list={[...]}` components | Markdown lists |
+| `<ArticleHighlight>` | `==…==` |
+| `<SyntaxHighlighter>` | Fenced code |
+| `<ArticleImage>` | Images uploaded to Storage, with `media:` refs |
+| Front-matter `tags` | `post_tags` |
+
+Then compare screenshots before and after, and fix anything left over in the editor.
+
+**Then remove** `public/posts`, `lib/posts.ts`, `next-mdx-remote`, `@next/mdx`, the MDX page extensions, `react-syntax-highlighter`, `public/sitemap.xml` and `utils/generateSiteMap.js`. `gray-matter` stays only as a dev dependency for the migration script, or is removed after it runs.
 
 ### Phase 5: Gradual Cloudinary → Storage migration
-- A "Move to Storage" action, per item or for everything, in the media library. It downloads the `external_url` file, uploads it to the bucket, sets `path`, and clears `external_url`. Pages switch over automatically through `mediaUrl()`.
+- A "Move to Storage" action, per item or for everything, in the media library. It downloads the `external_url` file, uploads it through `lib/storage` (provider `supabase`), sets `provider`/`path`/`checksum`, and clears `external_url`. Pages switch over automatically through `mediaUrl()`.
 - Once no `external_url` points at Cloudinary, remove it from `remotePatterns`.
 
 ### Phase 7: CV from data (lenses)
@@ -279,7 +372,7 @@ Other problems:
 - Update `README.md` and `CLAUDE.md`: content model, admin, migrations workflow, backups.
 
 ## Files: main changes / new files
-- New: `supabase/` (config, migrations, seed), `lib/supabase/public.ts`, `lib/supabase/database.types.ts`, `lib/content/*`, `app/admin/**`, `components/editor/*` (CodeMirror Markdown editor + preview), `lib/markdown/*` (renderer pipeline), `scripts/*`
+- New: `supabase/` (config, migrations, seed), `lib/supabase/public.ts`, `lib/supabase/database.types.ts`, `lib/content/*`, `app/admin/**`, `components/editor/*` (MDXEditor wrapper), `lib/blog/*` (component registry + renderer pipeline), `lib/storage/*` (storage providers), `scripts/*`
 - Changed: `lib/supabase/proxy.ts` (`PROTECTED_ROUTES`), `next.config.ts` (`remotePatterns`), `app/(home)/articles/[slug]/page.tsx` and `mdx.tsx` (replaced by a renderer), the 10 consumers of `data.ts`, `app/layout.tsx`
 - Reused: `lib/supabase/{server,client}.ts`, `components/ui/*`, `app/(home)/articles/components/*` (become the renderer targets), `ArticleList` in `app/(home)/articles/articles.ts`
 
@@ -303,13 +396,46 @@ A hybrid approach. The CMS stores *which* icon each item uses; the code provides
 - The admin form has a searchable icon picker with a live preview, plus an upload fallback.
 - This replaces `styled-icons`, its only user being `components/tech-stack-thumbnail.tsx`. That also drops `styled-components`, a CSS-in-JS runtime the site otherwise doesn't use, and the `styled-components>postcss` override in `package.json`.
 
+## Portability and lock-in
+
+**Supabase: low to medium lock-in, kept low by design**
+
+| Part | Lock-in | Safeguard |
+| --- | --- | --- |
+| Database | Low: standard Postgres | SQL migrations in the repo; daily `pg_dump`; restorable to any Postgres (Neon, RDS, Cloud SQL, self-hosted) |
+| RLS policies | Low–medium: they use `auth.jwt()` | All admin checks go through one `is_admin()` function, so a move rewrites one function |
+| Query code | Medium: `supabase-js` (PostgREST) | Layering rule: only `lib/content/*` queries, so a move (e.g. to Drizzle + a connection string) rewrites one folder |
+| Auth | Low for a single admin | Recreate one user in another provider (Auth.js, Better Auth, Clerk) and swap the proxy and login code |
+| Storage | Low | `media:<id>` refs + the `lib/storage` provider interface. See "Storage" below |
+| Hosted extras | None used | No Edge Functions, database webhooks or image transforms |
+
+**Storage**
+- Supabase Storage = an open-source Storage API in front of S3-compatible object storage (on hosted Supabase, an AWS S3 bucket in **Supabase's** account). File metadata lives in Postgres (`storage.objects`), and access rules are RLS policies on it.
+- Supabase also exposes an **S3-compatible endpoint** with access keys, so the AWS CLI/SDK, rclone and Cyberduck can manage the files today. Your own AWS console can't see them, because the bucket isn't yours.
+- **To move to your own S3 or R2:**
+  1. `rclone sync` from the Supabase S3 endpoint to your bucket.
+  2. Enable the `s3` provider in `lib/storage`.
+  3. Update `media.provider`.
+
+  No content changes. Admin uploads then use short-lived presigned URLs from a Server Action instead of Storage RLS. Self-hosted Supabase can also store files in your own S3 bucket.
+
+**Next.js hosting: not locked to Vercel**
+- Next.js is MIT-licensed. Per the bundled docs:
+  - Docker / `next start` supports all features.
+  - Verified adapters exist for Vercel and Bun; Cloudflare and Netlify have adapters in progress.
+  - Amplify, Firebase, Deno, Netlify and Cloudflare have their own integrations.
+- **Off Vercel:**
+  - Image optimisation works with `next start` and no configuration.
+  - The `"use cache"` and tag cache work automatically on a single instance with persistent disk. Several instances or serverless hosting need a shared cache (`cacheHandlers`, e.g. Redis), one shared Server Actions encryption key, and the same build ID.
+- **Plan choices that keep us portable:** scheduled jobs run in GitHub Actions (not Vercel Cron); no Vercel-only APIs; feeds, sitemap and OG images use standard Next.js features.
+
 ## Risks and notes
 - **Builds now depend on Supabase:** env vars must be set wherever the site builds. If Supabase is down at build time, the build fails.
 - **Free-plan limits** (check current numbers on supabase.com/pricing):
   - No automatic backups or point-in-time recovery. **Mitigation:** a daily GitHub Action runs `supabase db dump` (schema + data) and syncs the `media` bucket, keeping the dumps as workflow artifacts or in a private repo. The same job also keeps the project active, because free projects are **paused after about a week with no activity**.
   - No image transforms: `next/image` on Vercel handles resizing. Vercel's free tier has its own image-optimization quota, so watch it.
   - Small database, storage and per-file size limits: plenty for a portfolio, but upload-size checks in the admin should match them.
-- **Package checks:** check that the unified/remark/rehype, Shiki, Mermaid, CodeMirror and Iconify packages and `@supabase/ssr` work with React 19.3 / Next 16.5 before Phase 4. Read the Next docs for any API before using it (`AGENTS.md`).
+- **Package checks:** check that MDXEditor, the unified/remark/rehype packages, Shiki, Mermaid and the Iconify packages and `@supabase/ssr` work with React 19.3 / Next 16.5 before Phase 4. Read the Next docs for any API before using it (`AGENTS.md`).
 
 ## Open questions
 None blocking. Phase 8 (AI) needs an LLM provider and model chosen when it starts.
@@ -322,4 +448,5 @@ None blocking. Phase 8 (AI) needs an LLM provider and model chosen when it start
 | 2026-12-05 | 0 | Recorded decisions: Vercel, Supabase Free, draft previews; icon approach proposed | — |
 | 2026-12-05 | 0 | Icon approach decided; posts switched to Markdown (Shiki, Mermaid); styling consolidation proposed (Phase S) | — |
 | 2026-12-05 | 0 | Styling decided: Tailwind v4 + CSS Modules | — |
+| 2026-12-05 | 0 | Blog component registry + MDXEditor; blog data model (series, scheduling, redirects, revisions, search, feeds); portability section, `lib/storage` providers | — |
 | 2026-12-05 | 0 | CV-grade data model (organisations, roles, highlights, skills + tags, lenses, variants, JSON Resume); Phases 7–8 added | — |
