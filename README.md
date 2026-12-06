@@ -1,110 +1,89 @@
-<a href="https://demo-nextjs-with-supabase.vercel.app/">
-  <img alt="Next.js and Supabase Starter Kit - the fastest way to build apps with Next.js and Supabase" src="https://demo-nextjs-with-supabase.vercel.app/opengraph-image.png">
-  <h1 align="center">Next.js and Supabase Starter Kit</h1>
-</a>
+# miravicson.com
 
-<p align="center">
- The fastest way to build apps with Next.js and Supabase
-</p>
+Personal portfolio and blog of **Victor Ughonu**, Full Stack Engineer. Live at [miravicson.com](https://miravicson.com).
 
-<p align="center">
-  <a href="#features"><strong>Features</strong></a> ·
-  <a href="#demo"><strong>Demo</strong></a> ·
-  <a href="#deploy-to-vercel"><strong>Deploy to Vercel</strong></a> ·
-  <a href="#clone-and-run-locally"><strong>Clone and run locally</strong></a> ·
-  <a href="#feedback-and-issues"><strong>Feedback and issues</strong></a>
-  <a href="#more-supabase-examples"><strong>More Examples</strong></a>
-</p>
-<br/>
+The site has a home page, articles, work experience, projects, an about page and a résumé. It was bootstrapped from the [Next.js + Supabase starter kit](https://github.com/vercel/next.js/tree/canary/examples/with-supabase), which provides the auth pages.
 
-## Features
+## Tech stack
 
-- Works across the entire [Next.js](https://nextjs.org) stack
-  - App Router
-  - Pages Router
-  - Proxy
-  - Client
-  - Server
-  - It just works!
-- supabase-ssr. A package to configure Supabase Auth to use cookies
-- Password-based authentication block installed via the [Supabase UI Library](https://supabase.com/ui/docs/nextjs/password-based-auth)
-- Styling with [Tailwind CSS](https://tailwindcss.com)
-- Components with [shadcn/ui](https://ui.shadcn.com/)
-- Optional deployment with [Supabase Vercel Integration and Vercel deploy](#deploy-your-own)
-  - Environment variables automatically assigned to Vercel project
+| Area | What's used |
+| --- | --- |
+| **Framework** | [Next.js 16](https://nextjs.org) (App Router, Turbopack, Cache Components / partial prerendering) on React 19 |
+| **Language** | TypeScript 5 |
+| **Authentication** | [Supabase Auth](https://supabase.com/docs/guides/auth) via `@supabase/ssr` (cookie-based sessions). Email + password sign-up, login, password reset and email confirmation. Sessions are refreshed in `proxy.ts`, which also guards `/protected`. |
+| **Styling & CSS** | [Tailwind CSS 3](https://tailwindcss.com) with PostCSS + Autoprefixer and `tailwindcss-animate`. [shadcn/ui](https://ui.shadcn.com) components (built on [Radix UI](https://www.radix-ui.com)) with `class-variance-authority`, `clsx` and `tailwind-merge`. Light/dark theme via [`next-themes`](https://github.com/pacocoursey/next-themes). |
+| **Fonts** | IBM Plex Sans, Inter and Rubik through `next/font/google`, plus GT Pressura Mono (local) |
+| **Icons** | Heroicons, Lucide and Styled Icons |
+| **Content management** | No external CMS. Articles are **MDX files in the repo** (`public/posts/*.mdx`) with YAML front matter parsed by `gray-matter`, rendered server-side with [`next-mdx-remote`](https://github.com/hashicorp/next-mdx-remote) and custom article components. Site copy, projects, experience and SEO data live in `lib/data/data.ts`. |
+| **Asset storage** | Profile and project images are hosted on **[Cloudinary](https://cloudinary.com)** and served through `next/image`. Article thumbnails/images (`public/img/blog/`) and the résumé PDF (`public/pdf/`) are static files in the repo. |
+| **Other** | `react-pdf` (in-page résumé viewer), `react-syntax-highlighter` (code blocks in articles), GitHub REST API via `axios` (latest repositories), `date-fns` |
+| **Tooling** | pnpm, [Biome](https://biomejs.dev) (lint + format) |
 
-## Demo
+## Getting started
 
-You can view a fully working demo at [demo-nextjs-with-supabase.vercel.app](https://demo-nextjs-with-supabase.vercel.app/).
+Requirements: Node (see `.nvmrc`) and pnpm.
 
-## Deploy to Vercel
-
-Vercel deployment will guide you through creating a Supabase account and project.
-
-After installation of the Supabase integration, all relevant environment variables will be assigned to the project so the deployment is fully functioning.
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fnext.js%2Ftree%2Fcanary%2Fexamples%2Fwith-supabase&project-name=nextjs-with-supabase&repository-name=nextjs-with-supabase&demo-title=nextjs-with-supabase&demo-description=This+starter+configures+Supabase+Auth+to+use+cookies%2C+making+the+user%27s+session+available+throughout+the+entire+Next.js+app+-+Client+Components%2C+Server+Components%2C+Route+Handlers%2C+Server+Actions+and+Middleware.&demo-url=https%3A%2F%2Fdemo-nextjs-with-supabase.vercel.app%2F&external-id=https%3A%2F%2Fgithub.com%2Fvercel%2Fnext.js%2Ftree%2Fcanary%2Fexamples%2Fwith-supabase&demo-image=https%3A%2F%2Fdemo-nextjs-with-supabase.vercel.app%2Fopengraph-image.png)
-
-The above will also clone the Starter kit to your GitHub, you can clone that locally and develop locally.
-
-If you wish to just develop locally and not deploy to Vercel, [follow the steps below](#clone-and-run-locally).
-
-## Clone and run locally
-
-1. You'll first need a Supabase project which can be made [via the Supabase dashboard](https://database.new)
-
-2. Create a Next.js app using the Supabase Starter template npx command
-
-   ```bash
-   npx create-next-app --example with-supabase with-supabase-app
-   ```
-
-   ```bash
-   yarn create next-app --example with-supabase with-supabase-app
-   ```
-
-   ```bash
-   pnpm create next-app --example with-supabase with-supabase-app
-   ```
-
-3. Use `cd` to change into the app's directory
-
-   ```bash
-   cd with-supabase-app
-   ```
-
-4. Rename `.env.example` to `.env.local` and update the following:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=[INSERT SUPABASE PROJECT URL]
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=[INSERT SUPABASE PROJECT API PUBLISHABLE OR ANON KEY]
+```bash
+pnpm install
+cp .env.example .env.local   # then fill in the values
+pnpm dev                     # http://localhost:3000
 ```
 
-> [!NOTE]
-> This example uses `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, which refers to Supabase's new **publishable** key format.
-> Both legacy **anon** keys and new **publishable** keys can be used with this variable name during the transition period. Supabase's dashboard may show `NEXT_PUBLIC_SUPABASE_ANON_KEY`; its value can be used in this example.
-> See the [full announcement](https://github.com/orgs/supabase/discussions/29260) for more information.
+### Environment variables
 
-Both `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` can be found in [your Supabase project's API settings](https://supabase.com/dashboard/project/_?showConnect=true)
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable (anon) key |
+| `GITHUB_AUTH_TOKEN` | GitHub token for fetching the latest repositories |
 
-5. You can now run the Next.js local development server:
+If the Supabase variables are missing, the public site still works and the auth check in the proxy is skipped.
 
-   ```bash
-   npm run dev
+## Scripts
+
+| Command | Description |
+| --- | --- |
+| `pnpm dev` | Start the dev server |
+| `pnpm build` | Production build |
+| `pnpm start` | Serve the production build |
+| `pnpm check` | Biome lint + format check (`pnpm check:fix` to apply fixes) |
+| `pnpm lint` / `pnpm format` | Lint only / format only |
+
+## Project structure
+
+```
+app/
+  (home)/            public site: home, about, articles, projects, resume, work
+  auth/              Supabase auth pages (login, sign-up, password reset, …)
+  protected/         example page that requires a signed-in user
+  not-found.tsx      404 page for unmatched URLs
+components/          site components (components/ui = shadcn/ui)
+lib/
+  data/data.ts       site content and SEO data
+  posts.ts           reads MDX articles from public/posts
+  supabase/          Supabase clients (browser, server, proxy)
+public/
+  posts/             articles (*.mdx)
+  img/, pdf/, fonts/ static assets
+proxy.ts             Next.js Proxy: session refresh + route protection
+styles/globals.css   Tailwind layers and global styles
+```
+
+## Writing an article
+
+1. Add `public/posts/<slug>.mdx`. The filename becomes the URL (`/articles/<slug>`).
+2. Add the front matter:
+
+   ```yaml
+   ---
+   title: "Article title"
+   excerpt: "One-line summary shown on the articles page"
+   date: "2025-01-31"
+   thumbnail: "/img/blog/<slug>/cover.jpg"
+   ---
    ```
 
-   The starter kit should now be running on [localhost:3000](http://localhost:3000/).
+3. Write the body in Markdown/MDX. You can use these components without importing them: `ArticleParagraph`, `ArticleHeader`, `ArticleBullet`, `ArticleOrderedList`, `ArticleHighlight`, `ArticleImage` and `SyntaxHighlighter`.
+4. Put the article's images in `public/img/blog/<slug>/`.
 
-6. This template comes with the default shadcn/ui style initialized. If you instead want other ui.shadcn styles, delete `components.json` and [re-install shadcn/ui](https://ui.shadcn.com/docs/installation/next)
-
-> Check out [the docs for Local Development](https://supabase.com/docs/guides/getting-started/local-development) to also run Supabase locally.
-
-## Feedback and issues
-
-Please file feedback and issues over on the [Supabase GitHub org](https://github.com/supabase/supabase/issues/new/choose).
-
-## More Supabase examples
-
-- [Next.js Subscription Payments Starter](https://github.com/vercel/nextjs-subscription-payments)
-- [Cookie-based Auth and the Next.js 13 App Router (free course)](https://youtube.com/playlist?list=PL5S4mPUpp4OtMhpnp93EFSo42iQ40XjbF)
-- [Supabase Auth and the Next.js App Router](https://github.com/supabase/supabase/tree/master/examples/auth/nextjs)
+Unknown slugs return a 404.
