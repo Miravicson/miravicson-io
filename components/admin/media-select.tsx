@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import type { MediaOption } from "@/lib/admin/content";
 import { useFormState } from "./action-form";
 
-/** Picks an existing media item, with a preview. Uploads arrive in 3c. */
+/** Picks an existing media item, with a preview. Uploads happen in /admin/media. */
 export function MediaSelect({
   name,
   label,
@@ -62,9 +62,20 @@ export function MediaSelect({
       </div>
       {error ? (
         <p className="text-sm text-destructive">{error}</p>
-      ) : hint ? (
-        <p className="text-sm text-muted-foreground">{hint}</p>
-      ) : null}
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {hint ? `${hint} ` : ""}
+          <a
+            href="/admin/media"
+            target="_blank"
+            rel="noreferrer"
+            className="underline"
+          >
+            Media library
+          </a>{" "}
+          (upload, then reload this page).
+        </p>
+      )}
     </div>
   );
 }
