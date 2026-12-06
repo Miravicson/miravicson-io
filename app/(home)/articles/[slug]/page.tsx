@@ -11,8 +11,16 @@ function postDate(iso: string) {
   return `${d}.${m}.${y}`;
 }
 
+/**
+ * With Cache Components the build fails if this returns no params, which
+ * happens whenever nothing is published. The placeholder can't be a real slug
+ * (slugs are [a-z0-9-]), so it renders the 404.
+ */
+const NO_POSTS = "__no-posts__";
+
 export async function generateStaticParams() {
-  return (await getPostSlugs()).map((slug) => ({ slug }));
+  const slugs = await getPostSlugs();
+  return (slugs.length ? slugs : [NO_POSTS]).map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({
