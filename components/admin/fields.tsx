@@ -129,3 +129,42 @@ export function CheckboxField({
     </div>
   );
 }
+
+export function SelectField({
+  name,
+  label,
+  hint,
+  defaultValue,
+  options,
+  emptyLabel,
+}: BaseProps & {
+  options: readonly { value: string; label: string }[];
+  /** Adds a first option with an empty value (e.g. "None"). */
+  emptyLabel?: string;
+}) {
+  const { id, error, value } = useField(name, defaultValue);
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <select
+        key={value}
+        id={id}
+        name={name}
+        defaultValue={value}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error || hint ? `${id}-msg` : undefined}
+        className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring md:text-sm [&>option]:bg-popover"
+      >
+        {emptyLabel !== undefined ? (
+          <option value="">{emptyLabel}</option>
+        ) : null}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <Hint id={id} hint={hint} error={error} />
+    </div>
+  );
+}

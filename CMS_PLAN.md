@@ -9,7 +9,7 @@ Branch: `feat/supabase-cms` (cut from `main` @ `4869872` on 2026-12-05). Each ph
 | 0 | Branch + written plan | DONE |
 | 1 | Foundation: Supabase CLI, migrations, RLS, storage bucket, types | DONE (production schema applied 2026-12-05) |
 | 2 | Read layer + seed from `lib/data/data.ts` (no visible change) | DONE locally (branch `feat/cms-2-read-layer`); production migration applied, production seed pending |
-| 3 | Admin area (`/admin`) | IN PROGRESS: 3a (shell, Profile & About, SEO, social links) done locally; 3b projects/experience/skills; 3c media library; 3d posts (with Phase 4) |
+| 3 | Admin area (`/admin`) | IN PROGRESS: 3a (shell, Profile & About, SEO, social links) in PR #26; 3b (projects, experience, skills) done locally; 3c media library; 3d posts (with Phase 4) |
 | S | Styling consolidation: Tailwind v4 + CSS Modules (plain CSS or SCSS) | DONE (branch `feat/styling-s1-tailwind4`, Java icon migration applied to production); Shiki swap moves to Phase 4 |
 | 4 | Blog: component registry, MDXEditor (visual ⇄ Markdown), feed features, MDX migration | TODO |
 | 5 | Gradual Cloudinary → Supabase Storage migration | TODO |
@@ -275,7 +275,14 @@ Delivered in slices, one PR each:
   - Gate, layer 2: `lib/admin/auth.ts`. `requireAdmin()` (pages, behind the layout's `<Suspense>`, `notFound()` otherwise) and `adminClient()` (Server Actions, throws). Layer 3 is RLS.
   - Data: `lib/admin/*` only (pages never import `@supabase/*`). Forms: `components/admin/action-form.tsx` (`useActionState`) + `fields.tsx`; zod 4 schemas in `lib/admin/schemas.ts`; actions in `app/admin/actions.ts` call `updateTag` with the tags in `lib/content`.
   - Supabase silently filters an UPDATE that RLS denies (no error, 0 rows): the end-to-end test checks the stored value, not the success message.
-- **3b:** projects (reorder, featured, cover), experience (roles + highlights), skills (icon picker, show in tech stack).
+- **3a** is in PR #26.
+- **3b (done locally, branch `feat/cms-3b-admin-content`, stacked on 3a):** projects, experience, skills. No migration.
+  - Lists: `components/admin/sortable-list.tsx`. Drag and drop (native HTML5, no new dependency) plus up/down buttons for the keyboard; the order saves on drop (`writeOrder` rewrites `sort_order` 0..n and refuses a stale list). Inline toggles: featured/visible, visible, tech stack.
+  - Projects: create (added last), edit, delete; image and cover picked from existing media (`components/admin/media-select.tsx`, with preview).
+  - Experience: create (added first) with an existing or new organisation (reused by name); organisation details; highlights add/edit/delete. Deleting a role removes its organisation when no other role uses it.
+  - Skills: create, edit, delete; aliases; icon picker (`components/admin/icon-picker.tsx`) searches the installed Iconify sets through a Server Action, so the sets never ship to the browser. Results are debounced and stale responses are dropped.
+  - Not here: skill tags (the `tags` table is empty; tags arrive with Topics in 3d), experience ↔ skill links and full CV editing (Phase 7), uploads (3c).
+  - Unknown ids render the 404 page with status 200 + `noindex` (`notFound()` runs in the streamed part; known Cache Components behaviour). Admin-only, so acceptable.
 - **3c:** media library (upload to Storage via `lib/storage`, alt text, in-use check on delete).
 - **3d:** posts, together with Phase 4 (MDXEditor).
 
@@ -507,4 +514,5 @@ None blocking. Phase 8 (AI) needs an LLM provider and model chosen when it start
 | 2026-12-07 | S | Tailwind v4 + CSS Modules setup, token consolidation, icon/font/dependency cleanup | `tsc` ✅ · `pnpm check` 0 errors ✅ · build against local stack ✅ · routes 200/404/307 unchanged ✅ · screenshot sanity pass (articles/home/projects/work within ~1%; auth pages intentionally restyled by the shadcn tokens) ✅ · `db:test` ✅ |
 | 2026-12-07 | S | Production: backup `backups/20261205-223711-prod-*.sql`; applied `20261207120000_java_icon.sql` | `migration list --remote` 9/9 ✅ · `db lint --remote` clean ✅ · public read: Java skill → `iconify:bxl:java` ✅ |
 | 2026-12-07 | 3a | Admin shell + dashboard, Profile & About, private details, SEO, social links; proxy admin gate (404 for non-admins), `?next=` after login; zod 4, `server-only` | `tsc` ✅ · `pnpm check` 0 errors ✅ · build against local stack ✅ (admin routes partially prerendered) · browser e2e 21/21: signed-out 307 → login, non-admin 404, admin saves appear on the public site without a rebuild (designation, `<title>`, social link add/delete), validation keeps input, duplicate network rejected, no console errors ✅ · public routes unchanged ✅ |
+| 2026-12-07 | 3b | Projects (drag/arrow reorder, featured/visible toggles, media pickers), experience (roles, organisations, highlights), skills (icon picker, aliases, tech-stack toggle) | `tsc` ✅ · `pnpm check` 0 errors ✅ · build against local stack ✅ · browser e2e 33/33 (reorder by arrows and drag reflected on `/projects`; featured toggle on `/`; create/validate/duplicate/delete for projects, roles and skills; new organisation created once and removed with its last role; highlight add/edit/delete; icon search returns only current-query results) ✅ · 3a e2e 21/21 ✅ · row counts restored ✅ · public routes unchanged ✅ |
 | 2026-12-05 | 0 | CV-grade data model (organisations, roles, highlights, skills + tags, lenses, variants, JSON Resume); Phases 7–8 added | — |

@@ -23,6 +23,56 @@ export function resolveIcon(ref: string | null | undefined) {
   return data ? iconToSVG(data) : null;
 }
 
+export interface IconMatch {
+  ref: string;
+  name: string;
+  viewBox: string;
+  body: string;
+}
+
+/**
+ * Finds installed icons whose name contains every word of the query, best
+ * matches first (exact, then prefix, then shorter names). Server-only use:
+ * the icon data must not end up in a client bundle.
+ */
+export function searchIcons(query: string, limit = 36): IconMatch[] {
+  const words = query
+    .toLowerCase()
+    .trim()
+    .split(/[\s-]+/)
+    .filter(Boolean);
+  if (!words.length) return [];
+  const q = words.join("-");
+  const found: { ref: string; name: string; set: SetName; score: number }[] =
+    [];
+  for (const set of Object.keys(SETS) as SetName[]) {
+    for (const name of Object.keys(SETS[set].icons)) {
+      if (!words.every((w) => name.includes(w))) continue;
+      const score = name === q ? 0 : name.startsWith(q) ? 1 : 2;
+      found.push({ ref: `iconify:${set}:${name}`, name, set, score });
+    }
+  }
+  found.sort(
+    (a, b) =>
+      a.score - b.score ||
+      a.name.length - b.name.length ||
+      a.name.localeCompare(b.name)
+  );
+  return found.slice(0, limit).flatMap(({ ref, name }) => {
+    const svg = resolveIcon(ref);
+    return svg
+      ? [
+          {
+            ref,
+            name,
+            viewBox: svg.attributes.viewBox,
+            body: replaceIDs(svg.body),
+          },
+        ]
+      : [];
+  });
+}
+
 /** Renders nothing for unknown or malformed references. */
 export default function RefIcon({
   icon,
