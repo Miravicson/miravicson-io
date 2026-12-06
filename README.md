@@ -11,9 +11,9 @@ The site has a home page, articles, work experience, projects, an about page and
 | **Framework** | [Next.js 16](https://nextjs.org) (App Router, Turbopack, Cache Components / partial prerendering) on React 19 |
 | **Language** | TypeScript 5 |
 | **Authentication** | [Supabase Auth](https://supabase.com/docs/guides/auth) via `@supabase/ssr` (cookie-based sessions). Email + password sign-up, login, password reset and email confirmation. Sessions are refreshed in `proxy.ts`, which also guards `/protected`. |
-| **Styling & CSS** | [Tailwind CSS 3](https://tailwindcss.com) with PostCSS + Autoprefixer and `tailwindcss-animate`. [shadcn/ui](https://ui.shadcn.com) components (built on [Radix UI](https://www.radix-ui.com)) with `class-variance-authority`, `clsx` and `tailwind-merge`. Light/dark theme via [`next-themes`](https://github.com/pacocoursey/next-themes). |
-| **Fonts** | IBM Plex Sans, Inter and Rubik through `next/font/google`, plus GT Pressura Mono (local) |
-| **Icons** | Heroicons, Lucide and Styled Icons |
+| **Styling & CSS** | [Tailwind CSS 4](https://tailwindcss.com) (CSS-first theme in `styles/globals.css`, via `@tailwindcss/turbopack`) + CSS Modules. [shadcn/ui](https://ui.shadcn.com) components (built on [Radix UI](https://www.radix-ui.com)) with `class-variance-authority`, `clsx`, `tailwind-merge` and `tw-animate-css`. Light/dark theme via [`next-themes`](https://github.com/pacocoursey/next-themes). See [Styling](#styling). |
+| **Fonts** | IBM Plex Sans and IBM Plex Mono through `next/font/google` (`lib/fonts.ts`) |
+| **Icons** | Lucide (interface) and [Iconify](https://iconify.design) offline sets for brand/tech logos, rendered server-side |
 | **Content management** | No external CMS. Articles are **MDX files in the repo** (`public/posts/*.mdx`) with YAML front matter parsed by `gray-matter`, rendered server-side with [`next-mdx-remote`](https://github.com/hashicorp/next-mdx-remote) and custom article components. Profile, social links, projects, experience, tech stack and SEO data live in **Supabase Postgres** and are read through `lib/content` (cached with `"use cache"`). A custom admin is planned (see `CMS_PLAN.md`). |
 | **Asset storage** | Profile and project images are hosted on **[Cloudinary](https://cloudinary.com)** and served through `next/image`. Article thumbnails/images (`public/img/blog/`) and the résumé PDF (`public/pdf/`) are static files in the repo. |
 | **Other** | `react-pdf` (in-page résumé viewer), `react-syntax-highlighter` (code blocks in articles), GitHub REST API via `axios` (latest repositories), `date-fns` |
@@ -163,6 +163,24 @@ pnpm exec supabase db lint --remote --level warning
 | Config change (e.g. sign-ups) has no effect locally | `pnpm db:stop && pnpm db:start` |
 | Local images from Storage don't load in `next/image` | `pnpm db:env` was not run, or `pnpm dev` wasn't restarted after it |
 
+## Styling
+
+Two styling technologies: **Tailwind CSS v4** for utilities and **CSS Modules** for anything you'd rather write as real CSS. Everything else (`cn()`, `cva`) is a class-name helper, not a styling system.
+
+- **One stylesheet holds the theme:** `styles/globals.css`. There is no `tailwind.config` and no PostCSS config; Tailwind runs through `@tailwindcss/turbopack` (see `next.config.ts`).
+- **Colours are CSS variables, defined once.** `:root` holds the light values and `.dark` overrides them, so a single class works in both themes: `text-primary-text`, `bg-top-background`, `text-paragraph-text`, `bg-very-subdued`… Don't add `dark:` pairs for these.
+  - To add a colour: define `--site-<name>` in `:root` (and `.dark` if it changes), then map it in `@theme inline` as `--color-<name>: var(--site-<name>)`. That creates `bg-<name>`, `text-<name>`, `border-<name>`, etc.
+  - Colours that never change with the theme (`error`, `ink`) live directly in `@theme`.
+- **shadcn/ui** (`components/ui`) uses the standard tokens (`background`, `foreground`, `primary`, `muted`, `border`, `--radius`…), mapped onto the same palette. `pnpm dlx shadcn add <component>` works with `components.json`.
+- **Dark mode:** `next-themes` toggles a `dark` class on `<html>`; the `dark:` variant follows that class.
+- **Breakpoints:** `xxs` 320, `xs` 481, `ssm` 550, `sm` 640, `md` 768, `bmd` 992, `lg` 1024, `xl` 1280, `2xl` 1536.
+- **Fonts:** `lib/fonts.ts` (IBM Plex Sans → `font-display`, IBM Plex Mono → `font-special`).
+- **Icons:**
+  - Interface icons: `lucide-react`.
+  - Brand and tech logos: CMS refs like `iconify:simple-icons:docker`, rendered on the server by `components/icons/ref-icon.tsx` from the offline `@iconify-json/*` sets (currently `simple-icons` and `bxl`). Browse names at [icon-sets.iconify.design](https://icon-sets.iconify.design).
+- **CSS Modules:** `component.module.css` next to the component, imported as `styles`. To use Tailwind's `@apply` or theme values inside one, start the file with `@reference "<relative path>/styles/globals.css";`. Plain CSS can always use the variables: `color: var(--color-primary-text)`. For SCSS, `pnpm add -D sass` and name the file `*.module.scss`; it can use the CSS variables but not `@apply`.
+- **Cascade layers (Tailwind v4):** utilities always beat rules in `@layer components`, whatever their specificity. If a component rule must win over a utility on the same element, put it outside any layer (see `.article-paragraph` in `globals.css`), or drop the conflicting utility.
+
 ## Project structure
 
 ```
@@ -175,19 +193,20 @@ components/          site components (components/ui = shadcn/ui)
 lib/
   content/           read layer: typed, cached getters for site content
   data/data.ts       old hard-coded content; now only the seed source
+  fonts.ts           next/font definitions
   posts.ts           reads MDX articles from public/posts
   supabase/          Supabase clients (browser, server, proxy, public read) + generated DB types
   storage/           storage providers, mediaUrl(), media:<id> refs
 public/
   posts/             articles (*.mdx)
-  img/, pdf/, fonts/ static assets
+  img/, pdf/         static assets
 scripts/             one-off scripts (set-admin, db:env); write scripts guard production
 supabase/
   migrations/        SQL schema migrations (applied in filename order)
   tests/database/    pgTAP tests for access rules and triggers
   config.jsonc       local stack config
 proxy.ts             Next.js Proxy: session refresh + route protection
-styles/globals.css   Tailwind layers and global styles
+styles/globals.css   Tailwind v4 theme (tokens, breakpoints, fonts) and global styles
 ```
 
 ## Writing an article

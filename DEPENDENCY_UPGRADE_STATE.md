@@ -87,7 +87,7 @@ Tracks the work on branch `chore/dependency-security-updates` (branched from `ma
 | @types/react | 19.2.7 | 19.3.3 | minor | No | L | 1 (with react) | DONE |
 | @types/react-dom | 19.2.3 | 19.3.0 | minor | No | L | 1 (with react) | DONE |
 | @types/node | 20.19.25 | 26.6.11 | **major** | No | L | 2 | DONE. `^24.19.4` to match the Node 24 runtime |
-| tailwindcss | 3.4.18 → 3.4.19 (in-range) | 4.3.5 | **major** | No | H | 5 | DEFERRED (v4 is a config/CSS rewrite) |
+| tailwindcss | 3.4.18 → 3.4.19 (in-range) | 4.3.5 | **major** | No | H | 5 | DONE in CMS Phase S (see `CMS_PLAN.md`) |
 | typescript | 5.9.3 | 7.0.2 | **major** | No | H | 5 | DEFERRED |
 | tailwindcss-animate, @types/lodash-es, @types/react-syntax-highlighter | up to date | | | | | | n/a |
 
