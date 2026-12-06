@@ -34,6 +34,9 @@ Supabase is only used for auth, from the starter kit. It has no tables and no st
 - Supabase Storage is the target for files. Cloudinary images migrate over gradually.
 - The 4 existing MDX posts are migrated into the CMS.
 - One editor (you).
+- Hosting: **Vercel**. Supabase plan: **Free** (for now).
+- **Draft previews** are wanted (see Phase 4).
+- Tech stack icons: a manageable, future-proof approach. See "Icons" below; the approach is **pending your confirmation**.
 
 ## Architecture
 
@@ -56,7 +59,7 @@ Admin browser ──(upload, RLS: admin only)──► Supabase Storage bucket "
 | `profile` (single row) | `name`, `designation`, `avatar_id`/`avatar_small_id` → media, `email`, `phone`, `address`, `about_title`, `about_body` (jsonb rich text), `current_project`, `current_project_url`, `resume_id` → media, `socials` jsonb, `seo` jsonb | `userData` top-level fields, `about`, `SEO`, `socialLinks`, `resumeUrl` |
 | `experiences` | `title`, `company`, `company_url`, `start_year`, `end_year`, `description`, `sort_order` | `experience[]` |
 | `projects` | `title`, `url`, `image_id` → media, `summary`, `is_featured`, `sort_order` | `projects[]` + `selectedProjects[]` (merged into one table with an `is_featured` flag) |
-| `tech_stack` | `name`, `icon_key` (maps to the existing styled-icons) or `icon_id` → media, `category`, `sort_order` | Hard-coded list in `components/tech-stack-thumbnail.tsx` |
+| `tech_stack` | `name`, `icon` (icon reference, see "Icons"), `category`, `sort_order` | Hard-coded list in `components/tech-stack-thumbnail.tsx` |
 | `posts` | `slug` (unique), `title`, `excerpt`, `content` jsonb (Tiptap JSON), `cover_id`/`thumbnail_id` → media, `tags` text[], `status` (`draft`/`published`), `published_at`, `updated_at`, `seo` jsonb | `public/posts/*.mdx` |
 
 **Security (RLS)**
@@ -80,6 +83,7 @@ Admin browser ──(upload, RLS: admin only)──► Supabase Storage bucket "
 - Add the Supabase CLI as a dev dependency and run `supabase init`. Migrations and `seed.sql` live in the repo. Develop locally with `supabase start` (needs Docker).
 - Create the tables, `is_admin()`, RLS policies and the storage bucket and policies listed above.
 - Generate types. Add `lib/supabase/public.ts`, a cookie-less read client.
+- Vercel: connect the Supabase Vercel integration (or set the env vars by hand) for Production and Preview. Add `SUPABASE_SECRET_KEY` as a **server-only** env var; it's used only to read drafts in draft mode.
 - `next.config.ts`: add the Supabase Storage host (`<ref>.supabase.co/storage/v1/object/public/**`) to `images.remotePatterns`. Keep Cloudinary.
 
 ### Phase 2: Read layer + seed (site renders from the DB, no visible change)
@@ -106,6 +110,7 @@ Admin browser ──(upload, RLS: admin only)──► Supabase Storage bucket "
 - **Rendering:** posts render on the server from JSON with Tiptap's static renderer, mapping nodes to the existing `Article*` components (paragraph → `ArticleParagraph`, heading → `ArticleHeader`, lists → `ArticleBullet`/`ArticleOrderedList`, image → `ArticleImage` using `next/image`, code → `SyntaxHighlighter`).
 - `app/(home)/articles/[slug]/page.tsx` reads from `lib/content/posts.ts`. `generateStaticParams` returns the published slugs. Unknown slugs still call `notFound()` and must still return a real 404.
 - **Migration:** `scripts/migrate-mdx-posts.ts` parses each MDX file (front matter plus a JSX-component mapping) into Tiptap JSON. It uploads the images in `public/img/blog/<slug>` to Storage and inserts the posts as published. Then compare each page with the current version and fix the differences by hand in the editor.
+- **Draft previews:** a "Preview" button in the post editor calls a Route Handler (`app/api/draft/route.ts`). It checks `is_admin` with the cookie session, then calls `draftMode().enable()` and redirects to `/articles/<slug>`. In draft mode, `"use cache"` getters re-run on every request (Next 16.5 behaviour) and can read `draftMode().isEnabled`, but not cookies. So drafts are read with a server-only client using `SUPABASE_SECRET_KEY`, and only when draft mode is on. Only an admin can turn it on: the bypass cookie is set by the admin-checked route. A banner on the page shows "Draft preview" with an "Exit" link (`/api/draft/disable`). Unpublished slugs return 404 for everyone else.
 - Then remove `public/posts`, `lib/posts.ts`, `next-mdx-remote`, `gray-matter`, `@next/mdx` and the MDX page extensions.
 
 ### Phase 5: Gradual Cloudinary → Storage migration
@@ -132,19 +137,29 @@ Admin browser ──(upload, RLS: admin only)──► Supabase Storage bucket "
 - **Phase 3/4:** in a browser, log in → edit a post → publish → the public page updates without a redeploy. Upload an image → it renders via `next/image`. Check there are no hydration errors on article pages.
 - **Phase 4:** the 4 migrated articles look the same as their MDX versions (screenshot comparison with headless Chrome).
 
+## Icons (pending decision)
+
+Recommended: a hybrid. The CMS stores *which* icon each item uses; the code provides *how* icons render.
+- `tech_stack.icon` (and later `socials`, project tech tags, etc.) stores an icon reference string:
+  - `iconify:<set>:<name>` (e.g. `iconify:simple-icons:postgresql`), resolved on the server from a bundled Iconify icon set (`@iconify-json/simple-icons` + `@iconify/utils`). The icon renders as inline SVG using `currentColor`, so it follows light/dark mode.
+  - `media:<uuid>`: an uploaded SVG or PNG in Storage, for logos that aren't in any set. Render it with `<img>`, never inline, so scripts inside an SVG can't run. Only admins can upload.
+- The admin form has a searchable icon picker with a live preview, plus an upload fallback.
+- This replaces `styled-icons`, its only user being `components/tech-stack-thumbnail.tsx`. That also drops `styled-components`, a CSS-in-JS runtime the site otherwise doesn't use, and the `styled-components>postcss` override in `package.json`.
+
 ## Risks and notes
 - **Builds now depend on Supabase:** env vars must be set wherever the site builds. If Supabase is down at build time, the build fails.
-- **Free-plan limits:** no point-in-time recovery, no image transforms, and inactive projects get paused. Mitigation: a scheduled `pg_dump` / storage export (for example a GitHub Action) as a backup. `next/image` handles resizing.
+- **Free-plan limits** (check current numbers on supabase.com/pricing):
+  - No automatic backups or point-in-time recovery. **Mitigation:** a daily GitHub Action runs `supabase db dump` (schema + data) and syncs the `media` bucket, keeping the dumps as workflow artifacts or in a private repo. The same job also keeps the project active, because free projects are **paused after about a week with no activity**.
+  - No image transforms: `next/image` on Vercel handles resizing. Vercel's free tier has its own image-optimization quota, so watch it.
+  - Small database, storage and per-file size limits: plenty for a portfolio, but upload-size checks in the admin should match them.
 - **Package checks:** check that the Tiptap packages (static renderer) and `@supabase/ssr` work with React 19.3 / Next 16.5 before Phase 4. Read the Next docs for any API before using it (`AGENTS.md`).
 
-## Open questions (they don't block Phase 1)
-1. Where is the site deployed, e.g. Vercel? This affects env vars and whether to add a preview/draft mode.
-2. Do you want draft previews (see an unpublished post on the real page layout)? Next's `draftMode()` makes this cheap.
-3. Tech stack icons: keep the styled-icons keys, or upload SVG logos per item?
-4. Supabase plan: Free, or Pro (backups, image transforms)?
+## Open questions
+1. Icons: confirm the hybrid approach above (see "Icons").
 
 ## Progress log
 
 | Date | Phase | Change | Verify |
 | --- | --- | --- | --- |
 | 2026-12-05 | 0 | Branch created, plan written | — |
+| 2026-12-05 | 0 | Recorded decisions: Vercel, Supabase Free, draft previews; icon approach proposed | — |
