@@ -227,10 +227,3 @@
     @apply py-[1.5px];
   }
 }
-
-/* Unlayered on purpose: ArticleParagraph also carries the `m-0` utility, and
-   in v4 the utilities layer beats @layer components regardless of
-   specificity. Unlayered CSS outranks every layer. */
-.article-paragraph + .article-paragraph {
-  margin-top: 2.5rem;
-}

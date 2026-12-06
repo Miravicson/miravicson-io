@@ -1,38 +1,78 @@
-import { format } from "date-fns";
-import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { notFound, permanentRedirect } from "next/navigation";
 import Header from "@/components/header";
-import { getAllSlugs, getPost } from "@/lib/posts";
-import { MDX } from "./mdx";
+import { Figure } from "@/lib/blog/components/image/render";
+import { PostBody } from "@/lib/blog/render";
+import { getPost, getPostSlugs, getRedirectedSlug } from "@/lib/content";
+
+/** dd.MM.yyyy in UTC, so the date doesn't depend on the server's timezone. */
+function postDate(iso: string) {
+  const [y, m, d] = new Date(iso).toISOString().slice(0, 10).split("-");
+  return `${d}.${m}.${y}`;
+}
 
 export async function generateStaticParams() {
-  return getAllSlugs().map((slug) => ({ slug }));
+  return (await getPostSlugs()).map((slug) => ({ slug }));
+}
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/articles/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const post = await getPost(slug);
+  if (!post) return {};
+  const title = post.seoTitle ?? post.title;
+  const description = post.seoDescription ?? post.excerpt;
+  return {
+    title,
+    description,
+    alternates: post.canonicalUrl
+      ? { canonical: post.canonicalUrl }
+      : undefined,
+    robots: post.noindex ? { index: false, follow: true } : undefined,
+    openGraph: {
+      type: "article",
+      title,
+      description,
+      publishedTime: post.publishedAt,
+      modifiedTime: post.updatedAt ?? undefined,
+      tags: post.tags.map((t) => t.name),
+      ...(post.cover
+        ? { images: [{ url: post.cover.url, alt: post.cover.alt }] }
+        : {}),
+    },
+  };
 }
 
 export default async function Page({ params }: PageProps<"/articles/[slug]">) {
   const { slug } = await params;
-  const post = getPost(slug);
-  if (!post) notFound();
-  const { frontMatter, content } = post;
-
-  const { title, date } = frontMatter;
+  const post = await getPost(slug);
+  if (!post) {
+    const current = await getRedirectedSlug(slug);
+    if (current) permanentRedirect(`/articles/${current}`);
+    notFound();
+  }
 
   return (
     <>
       <Header className="mb-[2rem]">
         <div className="flex flex-col justify-between ssm:justify-start ssm:grid ssm:grid-cols-article ssm:items-center sm:relative sm:transform sm:translate-y-[-0.5rem] md:translate-y-[-1rem] bmd:translate-y-[-2.5rem]">
           <span className="mb-[0.25rem] text-[1.125rem]">
-            {format(new Date(date), "dd.MM.yyyy")}
+            {postDate(post.publishedAt)}
           </span>
           <h1 className="text-[2.25rem] leading-[1.3] font-medium ssm:justify-self-start">
-            {title}
+            {post.title}
           </h1>
         </div>
       </Header>
 
       <section className="ssm:grid ssm:grid-cols-article">
         <div className="ssm:col-start-2">
-          <article className="prose max-w-none">
-            <MDX content={content} />
+          <article>
+            {post.cover ? (
+              <Figure item={post.cover} priority className="mt-0" media={{}} />
+            ) : null}
+            <PostBody markdown={post.bodyMd} />
           </article>
         </div>
       </section>

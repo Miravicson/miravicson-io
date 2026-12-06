@@ -73,3 +73,31 @@ export interface TechStackItem {
   /** Icon reference, e.g. `iconify:simple-icons:typescript`. */
   icon: string | null;
 }
+
+export interface PostSummary {
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  excerpt: string;
+  /** ISO timestamp. */
+  publishedAt: string;
+  readingTimeMin: number | null;
+  coverUrl: string | null;
+  tags: { slug: string; name: string }[];
+}
+
+export interface PostDetail extends PostSummary {
+  bodyMd: string;
+  archived: boolean;
+  cover: {
+    url: string;
+    alt: string;
+    width: number | null;
+    height: number | null;
+  } | null;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  noindex: boolean;
+  canonicalUrl: string | null;
+  updatedAt: string | null;
+}

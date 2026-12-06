@@ -1,9 +1,4 @@
-import createMDX from "@next/mdx";
 import type { NextConfig } from "next";
-
-const withMDX = createMDX({
-  extension: /\.mdx?$/,
-});
 
 // Allow next/image to load files from the Supabase project this build talks
 // to (production, or the local stack in development). Only the public bucket
@@ -16,7 +11,6 @@ const supabaseIsLocal =
   ["127.0.0.1", "localhost", "[::1]"].includes(supabaseUrl.hostname);
 
 const nextConfig: NextConfig = {
-  pageExtensions: ["ts", "tsx", "mdx"],
   cacheComponents: true,
   // Keep pre-16.5 prefetch behaviour (dynamic data included in prefetch).
   // TODO: evaluate `true` after the dependency upgrade (see DEPENDENCY_UPGRADE_STATE.md).
@@ -68,4 +62,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withMDX(nextConfig);
+export default nextConfig;
