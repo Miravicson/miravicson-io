@@ -77,13 +77,13 @@ Tracks the work on branch `chore/dependency-security-updates` (branched from `ma
 | postcss | 8.5.6 | 8.5.34 | patch | **Yes** | L | 1 | DONE |
 | autoprefixer | 10.4.22 | 10.7.1 | minor | **Yes** (browserslist) | L | 1 | DONE |
 | baseline-browser-mapping | 2.8.32 | 2.11.42 | minor | **Yes** | L | 1 | DONE |
-| @eslint/eslintrc | 3.3.3 | 3.3.7 | patch | Yes (transitive: ajv/minimatch/js-yaml) | L | 2 | DONE |
-| eslint | 9.39.1 | 10.16.0 | **major** | No: stay on latest 9.x | M | 2 (9.x) / 5 (10) | DONE (9.39.5) / DEFERRED |
-| eslint-config-next | 15.3.1 | 16.5.0 | **major** | Partly (dev chain). Also mismatched with next 16 | M | 4 | TODO |
-| eslint-config-prettier | 10.1.8 | 10.1.9 | patch | No | L | 2 | DONE |
-| eslint-plugin-prettier | 5.5.4 | 5.5.7 | patch | No | L | 2 | DONE |
-| eslint-plugin-unused-imports | 4.3.0 | 4.4.1 | minor | No | L | 2 | DONE |
-| prettier | 3.7.3 | 3.10.2 | minor | No | L | 2 | DONE. No reformatting needed (lint output identical to baseline) |
+| @eslint/eslintrc | 3.3.3 | 3.3.7 | patch | Yes (transitive: ajv/minimatch/js-yaml) | L | 2 | REMOVED (replaced by Biome, Phase 4) |
+| eslint | 9.39.1 | 10.16.0 | **major** | No: stay on latest 9.x | M | 2 (9.x) / 5 (10) | REMOVED (replaced by Biome, Phase 4) |
+| eslint-config-next | 15.3.1 | 16.5.0 | **major** | Partly (dev chain). Also mismatched with next 16 | M | 4 | REMOVED (replaced by Biome, Phase 4) |
+| eslint-config-prettier | 10.1.8 | 10.1.9 | patch | No | L | 2 | REMOVED (replaced by Biome, Phase 4) |
+| eslint-plugin-prettier | 5.5.4 | 5.5.7 | patch | No | L | 2 | REMOVED (replaced by Biome, Phase 4) |
+| eslint-plugin-unused-imports | 4.3.0 | 4.4.1 | minor | No | L | 2 | REMOVED (replaced by Biome, Phase 4) |
+| prettier | 3.7.3 | 3.10.2 | minor | No | L | 2 | REMOVED (replaced by Biome, Phase 4) |
 | @types/react | 19.2.7 | 19.3.3 | minor | No | L | 1 (with react) | DONE |
 | @types/react-dom | 19.2.3 | 19.3.0 | minor | No | L | 1 (with react) | DONE |
 | @types/node | 20.19.25 | 26.6.11 | **major** | No | L | 2 | DONE. `^24.19.4` to match the Node 24 runtime |
@@ -120,12 +120,22 @@ Tracks the work on branch `chore/dependency-security-updates` (branched from `ma
 - **Change:** `compileMDX` options set to `blockJS: false, blockDangerousJS: true`. This is the README's recommended mode for trusted content: JS expressions are allowed, but `eval`/`Function`/`process`/`require` etc. stay blocked. Posts are repo-local files in `public/posts/`, not user input.
 - **Result:** production-build HTML for all 4 articles is byte-identical between v5 and v6 once build IDs are normalised. `pnpm audit`: **0 vulnerabilities**.
 
-### Phase 4: Align `eslint-config-next` with Next 16 · `TODO`
-- 16.x ships native flat config. `eslint.config.mjs` currently uses `FlatCompat` with `next/core-web-vitals`, so it may need migrating to the `eslint-config-next` flat exports
-- Dev-only. No longer security-driven (Phase 2 cleared the eslint-chain advisories); this is about version alignment. The lint error count must not go above the baseline (5).
+### Phase 4: Replace ESLint + Prettier with Biome · `DONE`
+*(Was "align `eslint-config-next` with Next 16". Replaced at the user's request by switching tooling to Biome.)*
+- Added `@biomejs/biome@2.6.10` (pinned exactly) and `biome.json`:
+  - Formatter migrated from `.prettierrc` (double quotes, semicolons, es5 trailing commas, 80 cols, 2 spaces)
+  - Linter: `recommended` preset + `next` and `react` domains; `noUnusedImports`/`noUnusedVariables` as errors (unused vars prefixed `_` are ignored, as before)
+  - CSS: Tailwind directives parsed; `@tailwind` allowed
+  - Ignored: `public/`, `*.md`, `next-env.d.ts`, plus everything in `.gitignore`
+  - Rules whose fixes would change code behaviour are set to **warn**: `useButtonType`, `noArrayIndexKey`, `noSvgWithoutTitle`, `noRedundantRoles`, `noNonNullAssertion`, `useIterableCallbackReturn` (see Follow-ups)
+- Removed `eslint`, `eslint-config-next`, `eslint-config-prettier`, `eslint-plugin-prettier`, `eslint-plugin-unused-imports`, `@eslint/eslintrc`, `prettier`, `eslint.config.mjs`, `.prettierrc`
+- Scripts: `lint`, `lint:fix`, `format`, `check`, `check:fix` (all Biome)
+- `.vscode/settings.json` uses Biome for format-on-save, fix-all and organize-imports; `.vscode/extensions.json` recommends `biomejs.biome`
+- Applied fixes in a separate commit: formatting, import sorting, `import type`, `node:` protocol, removal of unused `React` imports (safe with `"jsx": "react-jsx"`), and the empty `{}` param in `AngledArrow`
+- **Result:** `pnpm check` passes (0 errors, 42 warnings, 6 infos). The 5 pre-existing lint errors are gone. Production HTML for 10 routes is identical before and after the fixes, and the CSS bundle hash is unchanged.
 
 ### Phase 5: Optional majors with no security driver · `DEFERRED`
-- `tailwindcss` 4, `typescript` 7, `eslint` 10, `lucide-react` 1.x, `react-pdf` 11
+- `tailwindcss` 4, `typescript` 7, `lucide-react` 1.x, `react-pdf` 11 (`eslint` 10 dropped: ESLint was removed in Phase 4)
 - Out of scope for this branch because of the "same behaviour" constraint. Revisit in separate branches.
 
 ---
@@ -135,7 +145,8 @@ Tracks the work on branch `chore/dependency-security-updates` (branched from `ma
 | Task | Context | Status |
 | --- | --- | --- |
 | Evaluate `partialPrefetching: true` in `next.config.ts` | Next 16.5 wants an explicit choice when `cacheComponents` is on. We set `false` to keep behaviour (dynamic data included in `<Link>` prefetch). `true` makes prefetch static-only; Next recommends it and will make it the default in the next major. Test navigation/prefetch on PPR routes (`/articles/[slug]`, `/protected`, `/auth/error`) before switching. Do it in a separate branch. | TODO |
-| Phase 5 majors (tailwind 4, TS 7, eslint 10, lucide-react 1.x, react-pdf 11) | No security driver; each one is a separate branch | TODO |
+| Phase 5 majors (tailwind 4, TS 7, lucide-react 1.x, react-pdf 11) | No security driver; each one is a separate branch. eslint 10 no longer applies | TODO |
+| Fix Biome warnings, then promote the rules back to error | 42 warnings: `useButtonType` (adding `type="button"` changes behaviour inside forms, so check each case), `noArrayIndexKey`, `noSvgWithoutTitle` (a11y), `noNonNullAssertion` (supabase env vars), `useIterableCallbackReturn`, `useImportType`-style leftovers | TODO |
 
 ---
 
@@ -147,3 +158,4 @@ Tracks the work on branch `chore/dependency-security-updates` (branched from `ma
 | 2026-12-05 | 1 | next/@next/mdx 16.5.0, react 19.3.1, axios 1.22.0, lodash-es 4.18.1, supabase pinned + bumped, postcss/autoprefixer/baseline-browser-mapping | 1 / 32 / 16 / 1 | tsc ✅ build ✅ lint ❌(5, same as baseline) · prod-server smoke test: all routes 200, auth routes 307 as expected |
 | 2026-12-05 | 2 | Radix, date-fns, tailwind-merge, slugify, react-syntax-highlighter, eslint 9.39.5 + plugins, prettier 3.10.2, @types/node 24, lockfile refresh, `styled-components>postcss` override, `partialPrefetching: false` | 0 / 1 / 0 / 0 | tsc ✅ build ✅ lint ❌(5, same as baseline) · `pnpm dev` smoke test: all routes 200, `/protected` 307, no new warnings |
 | 2026-12-05 | 3 | next-mdx-remote 6.0.0 with `blockJS: false` (dangerous-JS guard kept) | 0 / 0 / 0 / 0 | tsc ✅ build ✅ lint ❌(5, same as baseline) · article HTML identical to v5 (all 4 posts) |
+| 2026-12-05 | 4 | ESLint + Prettier → Biome 2.6.10; safe fixes applied | 0 / 0 / 0 / 0 | tsc ✅ build ✅ `pnpm check` ✅ (0 errors, 42 warnings) · HTML for 10 routes + CSS bundle identical before/after fixes |

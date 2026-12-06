@@ -1,7 +1,7 @@
-import { getArticlesPreview } from "@/lib/posts";
-import Header from "@/components/header";
-import { IArticle } from "./articles";
 import ArticleGroup from "@/components/article-group";
+import Header from "@/components/header";
+import { getArticlesPreview } from "@/lib/posts";
+import type { IArticle } from "./articles";
 
 export default async function Articles() {
   // useSetMeta({

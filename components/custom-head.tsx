@@ -1,7 +1,7 @@
-import userData from "@/lib/data/data";
-import { useTheme } from "next-themes";
 import Head from "next/head";
 import { useRouter } from "next/router";
+import { useTheme } from "next-themes";
+import userData from "@/lib/data/data";
 
 export interface ISEOBlockState {
   title?: string;

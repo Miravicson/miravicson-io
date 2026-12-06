@@ -1,6 +1,6 @@
+import type { ReactElement } from "react";
 import PlusIcon from "@/components/icons/PlusIcon";
-import { ReactElement } from "react";
-import Button, { ButtonProps } from "./buttons";
+import Button, { type ButtonProps } from "./buttons";
 
 type ViewAllButtonProps = Omit<ButtonProps, "icon">;
 

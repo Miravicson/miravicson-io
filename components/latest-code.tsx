@@ -1,9 +1,9 @@
 "use client";
-import React, { useEffect, useState } from "react";
-import { useGetLatestRepos } from "@/lib/hooks/use-get-latest-repos";
-import ViewAllButton from "./view-all-button";
-import SubDuedHeader from "./subdued-header";
+import { useEffect, useState } from "react";
 import userData from "@/lib/data/data";
+import { useGetLatestRepos } from "@/lib/hooks/use-get-latest-repos";
+import SubDuedHeader from "./subdued-header";
+import ViewAllButton from "./view-all-button";
 export default function LatestCode() {
   const repositories = useGetLatestRepos();
   const [repos, setRepos] = useState([]);

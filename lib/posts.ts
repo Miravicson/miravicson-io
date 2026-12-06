@@ -2,7 +2,7 @@ import fs from "fs";
 import matter from "gray-matter";
 import path from "path";
 
-import { IArticle } from "@/app/(home)/articles/articles";
+import type { IArticle } from "@/app/(home)/articles/articles";
 
 const POSTS_DIR = path.join(process.cwd(), "public", "posts");
 const postFullPath = (fileName: string) => path.join(POSTS_DIR, fileName);

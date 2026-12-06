@@ -4,9 +4,9 @@ import Link from "next/link";
 import InstagramLogo from "@/components/icons/InstagramLogo";
 import LinkedInLogo from "@/components/icons/LinkedInLogo";
 import TwitterLogo from "@/components/icons/TwitterLogo";
+import userData from "@/lib/data/data";
 import NavLink from "./navlink";
 import ThemeToggleButton from "./toggle-theme-button";
-import userData from "@/lib/data/data";
 
 const navBarLinks = [
   { name: "Articles", link: "/articles" },

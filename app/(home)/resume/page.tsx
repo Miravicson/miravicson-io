@@ -1,6 +1,6 @@
 "use client";
-import Header from "@/components/header";
 import dynamic from "next/dynamic";
+import Header from "@/components/header";
 
 const CustomPdfViewer = dynamic(
   () => import("@/components/custom-pdf-viewer/index"),

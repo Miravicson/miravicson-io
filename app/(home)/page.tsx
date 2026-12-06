@@ -1,6 +1,6 @@
 import Hero from "@/components/hero";
-import SelectedProjects from "@/components/selected-projects";
 import LatestCode from "@/components/latest-code";
+import SelectedProjects from "@/components/selected-projects";
 
 export default function Index() {
   return (
