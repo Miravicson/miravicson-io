@@ -1,3 +1,6 @@
+/* Lets this module use Tailwind utilities in @apply. */
+@reference "../../styles/globals.css";
+
 .Page {
   @apply w-full flex justify-center;
 }

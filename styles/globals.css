@@ -1,7 +1,194 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
 
+/* next-themes toggles a `dark` class on <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ───────────────────────────── Design tokens ─────────────────────────────
+ * Every colour is defined once and switched for dark mode below, so one
+ * class (e.g. `text-primary-text`) works in both themes. Components and CSS
+ * Modules can also use the variables directly: var(--color-primary-text).
+ */
+:root {
+  --site-primary-text: #333;
+  --site-paragraph-text: #333;
+  --site-secondary-text: #777;
+  --site-light-subdued: #fff;
+  --site-subdued: #fff;
+  --site-very-subdued: #fff;
+  --site-top-background: #fff;
+  --site-bottom-background: #f1f1f1;
+  --site-border: #e5e7eb;
+
+  /* shadcn/ui tokens (components/ui and the auth pages), on the same palette */
+  --radius: 0.5rem;
+  --background: var(--site-bottom-background);
+  --foreground: var(--site-primary-text);
+  --card: var(--site-top-background);
+  --card-foreground: var(--site-primary-text);
+  --popover: var(--site-top-background);
+  --popover-foreground: var(--site-primary-text);
+  --primary: #333;
+  --primary-foreground: #fff;
+  --secondary: #ebebeb;
+  --secondary-foreground: #333;
+  --muted: #ebebeb;
+  --muted-foreground: var(--site-secondary-text);
+  --accent: #ebebeb;
+  --accent-foreground: #333;
+  --destructive: #da2626;
+  --destructive-foreground: #fff;
+  --border: var(--site-border);
+  --input: var(--site-border);
+  --ring: var(--site-secondary-text);
+}
+
+.dark {
+  --site-primary-text: #fff;
+  --site-paragraph-text: #ccc;
+  --site-secondary-text: #999;
+  --site-light-subdued: rgba(255, 255, 255, 0.4);
+  --site-subdued: rgba(255, 255, 255, 0.15);
+  --site-very-subdued: rgba(255, 255, 255, 0.09);
+  --site-top-background: #161616;
+  --site-bottom-background: #000;
+  --site-border: rgba(255, 255, 255, 0.15);
+
+  --primary: #fff;
+  --primary-foreground: #000;
+  --secondary: rgba(255, 255, 255, 0.09);
+  --secondary-foreground: #fff;
+  --muted: rgba(255, 255, 255, 0.09);
+  --accent: rgba(255, 255, 255, 0.09);
+  --accent-foreground: #fff;
+  --destructive: #ff7060;
+}
+
+@theme inline {
+  /* Site palette */
+  --color-primary-text: var(--site-primary-text);
+  --color-paragraph-text: var(--site-paragraph-text);
+  --color-secondary-text: var(--site-secondary-text);
+  --color-light-subdued: var(--site-light-subdued);
+  --color-subdued: var(--site-subdued);
+  --color-very-subdued: var(--site-very-subdued);
+  --color-top-background: var(--site-top-background);
+  --color-bottom-background: var(--site-bottom-background);
+
+  /* shadcn/ui */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* Fonts: next/font (lib/fonts.ts) sets --font-ibm / --font-ibm-mono on <body>, so
+     these must be inlined to resolve there rather than on :root. */
+  --font-display: var(--font-ibm), Arial, sans-serif, system-ui;
+  --font-special: var(--font-ibm-mono), monospace;
+}
+
+@theme {
+  /* Breakpoints (replace Tailwind's defaults) */
+  --breakpoint-*: initial;
+  --breakpoint-xxs: 320px;
+  --breakpoint-xs: 481px;
+  --breakpoint-ssm: 550px;
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-bmd: 992px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+
+  /* Fixed accent: the red label stays the same in both themes. */
+  --color-error: #da2626;
+  /* Always-dark surface (project number badges). */
+  --color-ink: #161616;
+
+  /* Palette colours the site uses, pinned to their Tailwind v3 values so the
+     move to v4 (which switched to OKLCH colours) changes no pixels. */
+  --color-gray-50: #f9fafb;
+  --color-gray-100: #f3f4f6;
+  --color-gray-200: #e5e7eb;
+  --color-gray-300: #d1d5db;
+  --color-gray-400: #9ca3af;
+  --color-gray-500: #6b7280;
+  --color-gray-600: #4b5563;
+  --color-gray-700: #374151;
+  --color-gray-800: #1f2937;
+  --color-gray-900: #111827;
+  --color-red-500: #ef4444;
+  --color-green-500: #22c55e;
+  --color-yellow-500: #eab308;
+
+  --animate-slide-fwd: slide-fwd 0.45s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+  @keyframes slide-fwd {
+    0% {
+      transform: translateZ(0px);
+    }
+    100% {
+      transform: translateZ(160px);
+    }
+  }
+}
+
+@utility grid-cols-articles-card-container {
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+}
+
+@utility grid-cols-article {
+  grid-template-columns: 25% auto;
+}
+
+@utility full-page-width {
+  @apply -mx-4 md:mx-[-5%] w-[100vw];
+}
+
+/* ───────────────────────── Tailwind v3 compatibility ─────────────────────
+ * v4 changed a few defaults; these keep the site looking as it did.
+ */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    /* Default border: the theme's border token (#e5e7eb in light mode, as in
+       Tailwind v3; a subtle white in dark mode). */
+    border-color: var(--color-border);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-400);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* ─────────────────────────────── Site styles ───────────────────────────── */
 @layer base {
   html {
     margin: 0px;
@@ -11,13 +198,7 @@
   }
 
   body {
-    @apply bg-bottom-background-color dark:bg-d-bottom-background-color relative text-primary-text-color dark:text-d-primary-text-color z-[-2] overflow-x-hidden px-4 md:px-[5%] font-display;
-  }
-}
-
-@layer utilities {
-  .full-page-width {
-    @apply -mx-4 md:mx-[-5%] w-[100vw];
+    @apply bg-bottom-background relative text-primary-text z-[-2] overflow-x-hidden px-4 md:px-[5%] font-display;
   }
 }
 
@@ -26,17 +207,17 @@
     @apply relative text-[calc(30px+4.0vw)] mt-[0.6em] xs:text-[calc(35px+4vw)] sm:text-[calc(50px+3vw)] md:text-[calc(50px+3.2vw)] md:mt-[0.75em] bmd:mt-[1.25em] bmd:text-[calc(55px+3.5vw)] mb-[1.5rem] sm:mb-[2.5rem] md:mb-[6.5rem];
   }
   .header-background::before {
-    @apply h-[10000px] bg-top-background-color dark:bg-d-top-background-color block absolute z-[-1] bottom-[1.5rem] right-[-10000px] left-[-10000px] md:bottom-[2.5rem] bmd:bottom-[4rem];
+    @apply h-[10000px] bg-top-background block absolute z-[-1] bottom-[1.5rem] right-[-10000px] left-[-10000px] md:bottom-[2.5rem] bmd:bottom-[4rem];
     content: "";
   }
 
   .floated-profile-picture {
-    @apply float-right transform translate-x-[1.5rem] h-[25rem] md:h-[20rem] hidden sm:block;
+    @apply float-right translate-x-[1.5rem] h-[25rem] md:h-[20rem] hidden sm:block;
     clip-path: inset(0 0 2% 0);
     shape-outside: inset(0 0 2% 0);
   }
   .button {
-    @apply flex items-center flex-nowrap text-[1.125rem] font-medium whitespace-nowrap justify-center py-[calc(1.25rem-1.5px)] px-[1.5rem] bg-very-subdued-elements-color dark:bg-d-very-subdued-elements-color rounded-[12px] shadow sm:shadow-sm md:shadow-md lg:shadow-lg;
+    @apply flex items-center flex-nowrap text-[1.125rem] font-medium whitespace-nowrap justify-center py-[calc(1.25rem-1.5px)] px-[1.5rem] bg-very-subdued rounded-[12px] shadow-sm sm:shadow-xs md:shadow-md lg:shadow-lg;
   }
 
   .button-icon {
@@ -45,12 +226,11 @@
   .button-text {
     @apply py-[1.5px];
   }
+}
 
-  .article-paragraph + .article-paragraph {
-    margin-top: 2.5rem;
-  }
-
-  .article-bullet li + li {
-    /* margin-top: 1.8rem; */
-  }
+/* Unlayered on purpose: ArticleParagraph also carries the `m-0` utility, and
+   in v4 the utilities layer beats @layer components regardless of
+   specificity. Unlayered CSS outranks every layer. */
+.article-paragraph + .article-paragraph {
+  margin-top: 2.5rem;
 }
