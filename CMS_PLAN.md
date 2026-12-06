@@ -1,0 +1,150 @@
+# Supabase CMS plan
+
+Branch: `feat/supabase-cms` (cut from `main` @ `4869872` on 2026-12-05). Each phase below ships as its own PR.
+
+## Status
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 0 | Branch + written plan | DONE |
+| 1 | Foundation: Supabase CLI, migrations, RLS, storage bucket, types | TODO |
+| 2 | Read layer + seed from `lib/data/data.ts` (no visible change) | TODO |
+| 3 | Admin area (`/admin`) | TODO |
+| 4 | Rich-text posts (Tiptap) + MDX migration | TODO |
+| 5 | Gradual Cloudinary → Supabase Storage migration | TODO |
+| 6 | Cleanup and docs | TODO |
+
+## Context
+
+Content is currently spread across three places, and every edit needs a code change and a deploy:
+- `lib/data/data.ts` (201 lines): profile, projects, selected projects, about, experience, social links, SEO. About 10 components import it directly.
+- `public/posts/*.mdx`: 4 articles that use custom JSX components.
+- Cloudinary (profile and project images), plus `public/img` and `public/pdf` (article images, résumé).
+
+Supabase is only used for auth, from the starter kit. It has no tables and no storage buckets yet.
+
+**Goal:** one source of truth in Supabase.
+- Postgres stores the content.
+- Supabase Storage stores the files.
+- A private `/admin` area, using the existing Supabase Auth, lets you edit posts, pictures and "about me" data.
+- Posts use a standard rich-text editor (Tiptap).
+
+**Decisions made**
+- Supabase with a custom admin area.
+- Supabase Storage is the target for files. Cloudinary images migrate over gradually.
+- The 4 existing MDX posts are migrated into the CMS.
+- One editor (you).
+
+## Architecture
+
+```
+Browser ──(public pages)──► Next.js server components
+                              └─ lib/content/*  ("use cache" + cacheTag, anon client, RLS: read published)
+Admin ──(/admin, Supabase session)──► Server Actions ── writes (RLS: admin only) ──► Postgres
+                                         └─ updateTag(...) → public pages refresh
+Admin browser ──(upload, RLS: admin only)──► Supabase Storage bucket "media" ─► row in `media` table
+```
+
+- **Reads** go through a cookie-less Supabase client that uses the publishable key. This is required because `"use cache"` functions can't read cookies. RLS only exposes published content to this client. Public pages stay static or partially prerendered and fast.
+- **Writes** happen only in Server Actions under `/admin`, using the cookie-based server client (`lib/supabase/server.ts`). The real guarantee is RLS: only the admin role can write. After each save the action calls `updateTag()`, so changes appear immediately (Next 16.5 API: `updateTag` in Server Actions, `revalidateTag(tag, 'max')` elsewhere).
+
+## Data model (SQL migrations in `supabase/migrations/`)
+
+| Table | Key columns | Replaces |
+|---|---|---|
+| `media` | `id`, `bucket`, `path`, `external_url` (legacy Cloudinary), `alt`, `width`, `height`, `mime`, `size`, `created_at` | Registry of every image and file. `external_url` lets Cloudinary items keep working until they're moved. |
+| `profile` (single row) | `name`, `designation`, `avatar_id`/`avatar_small_id` → media, `email`, `phone`, `address`, `about_title`, `about_body` (jsonb rich text), `current_project`, `current_project_url`, `resume_id` → media, `socials` jsonb, `seo` jsonb | `userData` top-level fields, `about`, `SEO`, `socialLinks`, `resumeUrl` |
+| `experiences` | `title`, `company`, `company_url`, `start_year`, `end_year`, `description`, `sort_order` | `experience[]` |
+| `projects` | `title`, `url`, `image_id` → media, `summary`, `is_featured`, `sort_order` | `projects[]` + `selectedProjects[]` (merged into one table with an `is_featured` flag) |
+| `tech_stack` | `name`, `icon_key` (maps to the existing styled-icons) or `icon_id` → media, `category`, `sort_order` | Hard-coded list in `components/tech-stack-thumbnail.tsx` |
+| `posts` | `slug` (unique), `title`, `excerpt`, `content` jsonb (Tiptap JSON), `cover_id`/`thumbnail_id` → media, `tags` text[], `status` (`draft`/`published`), `published_at`, `updated_at`, `seo` jsonb | `public/posts/*.mdx` |
+
+**Security (RLS)**
+- `is_admin()` SQL function: `auth.jwt() -> 'app_metadata' ->> 'role' = 'admin'`. Set the role once on your user. `app_metadata` can't be edited by the user.
+- Public `select`: every table, except `posts`, which is limited to `status = 'published'`.
+- Admin: full CRUD.
+- Storage bucket `media`: public read; insert/update/delete only when `is_admin()`. Restrict mime types (images, PDF) and file size. Folder convention: `posts/<slug>/…`, `projects/…`, `profile/…`, `resume/…`.
+- Turn off public sign-ups in Supabase Auth, and remove the starter's `/auth/sign-up` pages.
+
+**Types:** generate TS types with `supabase gen types typescript` into `lib/supabase/database.types.ts`, and pass them to the clients.
+
+## Phases (each phase is its own PR)
+
+### Step 0: Branch + written plan (before any code changes)
+- Create branch `feat/supabase-cms` from an up-to-date `main`. All later edits happen on this branch, or on per-phase branches cut from it, never directly on `main`.
+- Copy this plan into the repo as `CMS_PLAN.md`, with a status per phase and a progress log, in the same style as `DEPENDENCY_UPGRADE_STATE.md`.
+- Commit it as the branch's first commit (`docs(cms): add Supabase CMS plan`).
+- Stop for review of `CMS_PLAN.md` before Phase 1 starts.
+
+### Phase 1: Foundation
+- Add the Supabase CLI as a dev dependency and run `supabase init`. Migrations and `seed.sql` live in the repo. Develop locally with `supabase start` (needs Docker).
+- Create the tables, `is_admin()`, RLS policies and the storage bucket and policies listed above.
+- Generate types. Add `lib/supabase/public.ts`, a cookie-less read client.
+- `next.config.ts`: add the Supabase Storage host (`<ref>.supabase.co/storage/v1/object/public/**`) to `images.remotePatterns`. Keep Cloudinary.
+
+### Phase 2: Read layer + seed (site renders from the DB, no visible change)
+- One-off seed script `scripts/seed-from-data.ts` copies `lib/data/data.ts` into the tables. Media rows get `external_url` pointing at the existing Cloudinary and `public/` URLs.
+- `lib/content/{profile,projects,experience,tech-stack,posts}.ts`: typed getters using `"use cache"`, `cacheTag(...)` (e.g. `profile`, `projects`, `posts`, `post:<slug>`) and `cacheLife('max')`. A `mediaUrl(media)` helper returns the Storage public URL, or `external_url` for items not migrated yet.
+- Switch every `data.ts` consumer to use these getters. Server components fetch the data and pass it as props to the 4 client components (`about-me`, `selected-projects`, `latest-code`, `navbar`). Also update `app/layout.tsx` metadata and `seo-provider`.
+- **Done when:** production HTML for all routes is the same as before (the same before/after diff method used in the dependency upgrade).
+
+### Phase 3: Admin area
+- Add `/admin` to `PROTECTED_ROUTES` in `lib/supabase/proxy.ts`. `app/admin/layout.tsx` also checks `is_admin` on the server and calls `notFound()` for anyone else.
+- Pages:
+  - Dashboard
+  - Posts: list, create, edit, publish/unpublish
+  - Profile & About
+  - Experience
+  - Projects: drag to reorder, toggle "featured"
+  - Tech stack
+  - Media library: upload, alt text, list, delete with an in-use check
+- Forms use Server Actions with zod validation, and call `updateTag` after each write. The UI reuses `components/ui` (shadcn), adding form, textarea, dialog and table components as needed.
+- Uploads go straight from the browser to Storage (`lib/supabase/client.ts`, protected by RLS). The browser reads width and height, then a Server Action inserts the `media` row.
+
+### Phase 4: Rich-text posts + MDX migration
+- **Editor:** Tiptap with StarterKit, Link, Image (picks from or uploads to the media library), CodeBlockLowlight, Highlight (replaces `ArticleHighlight`) and Placeholder. Content is stored as JSON.
+- **Rendering:** posts render on the server from JSON with Tiptap's static renderer, mapping nodes to the existing `Article*` components (paragraph → `ArticleParagraph`, heading → `ArticleHeader`, lists → `ArticleBullet`/`ArticleOrderedList`, image → `ArticleImage` using `next/image`, code → `SyntaxHighlighter`).
+- `app/(home)/articles/[slug]/page.tsx` reads from `lib/content/posts.ts`. `generateStaticParams` returns the published slugs. Unknown slugs still call `notFound()` and must still return a real 404.
+- **Migration:** `scripts/migrate-mdx-posts.ts` parses each MDX file (front matter plus a JSX-component mapping) into Tiptap JSON. It uploads the images in `public/img/blog/<slug>` to Storage and inserts the posts as published. Then compare each page with the current version and fix the differences by hand in the editor.
+- Then remove `public/posts`, `lib/posts.ts`, `next-mdx-remote`, `gray-matter`, `@next/mdx` and the MDX page extensions.
+
+### Phase 5: Gradual Cloudinary → Storage migration
+- A "Move to Storage" action, per item or for everything, in the media library. It downloads the `external_url` file, uploads it to the bucket, sets `path`, and clears `external_url`. Pages switch over automatically through `mediaUrl()`.
+- Once no `external_url` points at Cloudinary, remove it from `remotePatterns`.
+
+### Phase 6: Cleanup and docs
+- Delete `lib/data/data.ts` and the starter's demo pages (`/protected`, deploy button, sign-up).
+- Update `README.md` and `CLAUDE.md`: content model, admin, migrations workflow, backups.
+
+## Files: main changes / new files
+- New: `supabase/` (config, migrations, seed), `lib/supabase/public.ts`, `lib/supabase/database.types.ts`, `lib/content/*`, `app/admin/**`, `components/editor/*`, `scripts/*`
+- Changed: `lib/supabase/proxy.ts` (`PROTECTED_ROUTES`), `next.config.ts` (`remotePatterns`), `app/(home)/articles/[slug]/page.tsx` and `mdx.tsx` (replaced by a renderer), the 10 consumers of `data.ts`, `app/layout.tsx`
+- Reused: `lib/supabase/{server,client}.ts`, `components/ui/*`, `app/(home)/articles/components/*` (become the renderer targets), `ArticleList` in `app/(home)/articles/articles.ts`
+
+## Verification (every phase)
+- `pnpm exec tsc --noEmit`, `pnpm check`, `pnpm build`, then `next start` on a spare port and `curl` all routes (status codes and 404s).
+- **RLS tests** (SQL or a small script against local Supabase):
+  - The anon client can't insert, update or delete in any table or the bucket.
+  - The anon client can't read draft posts.
+  - A non-admin signed-in user can't write.
+  - The admin can do everything.
+- **Phase 2:** production HTML of every route matches the pre-change build.
+- **Phase 3/4:** in a browser, log in → edit a post → publish → the public page updates without a redeploy. Upload an image → it renders via `next/image`. Check there are no hydration errors on article pages.
+- **Phase 4:** the 4 migrated articles look the same as their MDX versions (screenshot comparison with headless Chrome).
+
+## Risks and notes
+- **Builds now depend on Supabase:** env vars must be set wherever the site builds. If Supabase is down at build time, the build fails.
+- **Free-plan limits:** no point-in-time recovery, no image transforms, and inactive projects get paused. Mitigation: a scheduled `pg_dump` / storage export (for example a GitHub Action) as a backup. `next/image` handles resizing.
+- **Package checks:** check that the Tiptap packages (static renderer) and `@supabase/ssr` work with React 19.3 / Next 16.5 before Phase 4. Read the Next docs for any API before using it (`AGENTS.md`).
+
+## Open questions (they don't block Phase 1)
+1. Where is the site deployed, e.g. Vercel? This affects env vars and whether to add a preview/draft mode.
+2. Do you want draft previews (see an unpublished post on the real page layout)? Next's `draftMode()` makes this cheap.
+3. Tech stack icons: keep the styled-icons keys, or upload SVG logos per item?
+4. Supabase plan: Free, or Pro (backups, image transforms)?
+
+## Progress log
+
+| Date | Phase | Change | Verify |
+| --- | --- | --- | --- |
+| 2026-12-05 | 0 | Branch created, plan written | — |
