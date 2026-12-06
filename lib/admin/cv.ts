@@ -2,7 +2,13 @@ import "server-only";
 import type { z } from "zod";
 import { adminClient, requireAdmin } from "./auth";
 import { check, checkOne } from "./content";
-import type { CV_SECTIONS, CvSection, cvTagSchema } from "./schemas";
+import {
+  type CV_SECTIONS,
+  CV_TAG_GROUPS,
+  type CvSection,
+  type cvTagSchema,
+} from "./schemas";
+import { sentences } from "./text";
 
 type Client = Awaited<ReturnType<typeof adminClient>>;
 
@@ -22,11 +28,17 @@ export async function listCvTags() {
         .order("sort_order")
         .order("name")
     ) ?? [];
-  return rows.map(({ skill_tags, ...t }) => ({
-    ...t,
-    group: t.group as CvTagGroup,
-    skills: (skill_tags as unknown as { count: number }[])[0]?.count ?? 0,
-  }));
+  // Domains first, then categories (stable, so sort_order/name hold within
+  // each); forms group the options in this order.
+  return rows
+    .map(({ skill_tags, ...t }) => ({
+      ...t,
+      group: t.group as CvTagGroup,
+      skills: (skill_tags as unknown as { count: number }[])[0]?.count ?? 0,
+    }))
+    .toSorted(
+      (a, b) => CV_TAG_GROUPS.indexOf(a.group) - CV_TAG_GROUPS.indexOf(b.group)
+    );
 }
 export type CvTag = Awaited<ReturnType<typeof listCvTags>>[number];
 
@@ -303,15 +315,6 @@ export async function deleteCvItem(table: CvSection, id: string) {
       .delete()
       .eq("id", id)
   );
-}
-
-/** Sentences of a paragraph (keeps "e.g." and decimals like 2.5 intact). */
-export function sentences(text: string): string[] {
-  return text
-    .replace(/\s+/g, " ")
-    .split(/(?<=[.!?])\s+(?=[A-Z0-9"“(])/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 2);
 }
 
 /**

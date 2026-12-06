@@ -46,3 +46,8 @@ next-env.d.ts
 
 # Database dumps (may contain personal data)
 /backups/
+
+# Playwright
+/playwright-report/
+/test-results/
+/tests/e2e/.auth/

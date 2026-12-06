@@ -23,10 +23,20 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 | Regenerate DB types | `pnpm db:types` (writes `lib/supabase/database.types.ts`) |
 | Point `pnpm dev` at the local stack | `pnpm db:env` (writes `.env.development.local`; `--force` to overwrite) |
 | Seed content from `lib/data/data.ts` | `pnpm db:seed` (inserts missing rows only, never changes existing ones; `--overwrite` resets them to data.ts; local by default, `--production` is guarded) |
+| Unit tests (Vitest) | `pnpm test` (`tests/unit`; `pnpm test:watch`) |
+| Browser tests (Playwright) | `pnpm test:e2e` (`tests/e2e`; local stack only, ~3 min) |
+| Build with no published posts | `pnpm test:empty-build` |
 
 - Without a TTY, Supabase CLI commands can wait silently for input: run them with `< /dev/null`. To apply a new migration locally without wiping data, use `pnpm exec supabase migration up`; a new file's timestamp must sort after the last applied one.
 - Changes to `supabase/config.jsonc` (auth, storage, ports) need `pnpm db:stop && pnpm db:start`; `db:reset` does not reload them.
-- There is no app test suite. To verify a change, run `tsc` and `pnpm check`, build, then smoke-test the routes with `curl` against `next start` on a spare port. Check status codes, not just that the page renders.
+- To verify a change: `tsc`, `pnpm check`, `pnpm test`, then `pnpm test:e2e` (it builds and serves the site itself). Add tests with the change: pure logic in `tests/unit`, behaviour in `tests/e2e`.
+- **Tests** run locally only (no CI). `tests/e2e/support/env.mts` loads `.env.development.local` and refuses any Supabase that isn't localhost.
+  - Each run seeds `e2e-…` fixtures (`tests/e2e/support/fixtures.mts`) before `next build`, since public pages are prerendered from the database, and removes every `e2e` row after. Name anything a test creates `e2e-…` / `E2E …` so the cleanup catches it, and add new tables to `clean()`.
+  - Assert relative to fixtures, never to real local content (it is yours to edit). A test that changes a real row (profile, SEO) must put it back through the admin, so the cache refreshes too.
+  - Admin tests reuse a saved login (`auth.setup.ts`). The logout test uses its own user: sign-out ends every session of a user.
+  - Next keeps previous pages mounted but hidden: after a client navigation, scope locators with `.filter({ visible: true })` or `getByRole`.
+  - A form that disappears after its action (e.g. "Split the summary") shows no status: check the database with `expect.poll` instead.
+  - `next build` type-checks `tests/` too. Playwright loads the helpers as CommonJS: no `import.meta` or top-level `await` in `tests/e2e`.
 - Biome is the only linter/formatter: double quotes, semicolons, 2 spaces, 80 columns. ESLint and Prettier were removed, so don't add them back. `pnpm check` should report 0 errors. There are known warnings, tracked in `DEPENDENCY_UPGRADE_STATE.md`.
 - `next build` rewrites `next-env.d.ts`. Don't commit that change.
 
