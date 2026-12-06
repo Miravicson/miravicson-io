@@ -1,7 +1,9 @@
 "use client";
 
 import "@mdxeditor/editor/style.css";
+import * as mdxEditor from "@mdxeditor/editor";
 import {
+  $isDirectiveNode,
   BlockTypeSelect,
   BoldItalicUnderlineToggles,
   ButtonWithTooltip,
@@ -30,7 +32,9 @@ import {
   listsPlugin,
   MDXEditor,
   markdownShortcutPlugin,
+  NESTED_EDITOR_UPDATED_COMMAND,
   NestedLexicalEditor,
+  type NodeRef,
   PropertyPopover,
   quotePlugin,
   Separator,
@@ -38,14 +42,31 @@ import {
   thematicBreakPlugin,
   toolbarPlugin,
   UndoRedo,
+  useCellValue,
   useLexicalNodeRemove,
   useMdastNodeUpdater,
   usePublisher,
 } from "@mdxeditor/editor";
+import {
+  $createTextNode,
+  $getNodeByKey,
+  CAN_REDO_COMMAND,
+  CAN_UNDO_COMMAND,
+  type EditorState,
+  HISTORIC_TAG,
+  type LexicalEditor,
+} from "lexical";
 import { Highlighter, Images, MessageSquareWarning } from "lucide-react";
 import type { RootContent } from "mdast";
 import { useTheme } from "next-themes";
-import { createContext, use, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  use,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { MediaOption } from "@/lib/admin/content";
 import { cn } from "@/lib/utils";
 import styles from "./editor.module.css";
@@ -72,9 +93,92 @@ const mediaId = (src: string) =>
 
 // ── Directive editors (one per registry component, lib/blog/components) ──
 
-function HighlightEditor() {
+/** Event the toolbar sends to a highlight to remove it (keeping the text). */
+const UNHIGHLIGHT = "post-editor:unhighlight";
+
+/**
+ * The undo history MDXEditor shares between the root and nested editors.
+ * Exported at runtime but left out of the published types.
+ */
+type HistoryEntry = { editor: LexicalEditor; editorState: EditorState };
+const historyState$ = (
+  mdxEditor as unknown as {
+    historyState$: NodeRef<{
+      current: HistoryEntry | null;
+      undoStack: HistoryEntry[];
+      redoStack: HistoryEntry[];
+    }>;
+  }
+).historyState$;
+
+/** Plain text of mdast phrasing content. */
+const plainText = (node: unknown): string => {
+  const n = node as { value?: string; children?: unknown[] };
+  return typeof n.value === "string"
+    ? n.value
+    : (n.children ?? []).map(plainText).join("");
+};
+
+function HighlightEditor({ parentEditor, lexicalNode }: DirectiveEditorProps) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const history = useCellValue(historyState$);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const unwrap = () => {
+      // The undo history is shared by the root and every nested editor, and
+      // undo replays each entry on the editor that recorded it. Lexical's own
+      // bookkeeping gets this wrong here: the state with the highlight is
+      // never saved as a step (the highlight's editor replaces it), and the
+      // highlight's entries would be replayed on an editor that is gone. So
+      // the change is made outside the history (`historic`) and the step
+      // recorded by hand.
+      const before: HistoryEntry = {
+        editor: parentEditor,
+        editorState: parentEditor.getEditorState(),
+      };
+      // Entries of the highlight's own editor, or of any editor that's gone.
+      const isDead = (entry: HistoryEntry) => {
+        const root = entry.editor.getRootElement();
+        return root === null || el.contains(root);
+      };
+      parentEditor.update(
+        () => {
+          const node = $getNodeByKey(lexicalNode.getKey());
+          if (!$isDirectiveNode(node)) return;
+          const text = plainText(node.getMdastNode());
+          if (text) node.replace($createTextNode(text)).select();
+          else node.remove();
+        },
+        { discrete: true, tag: HISTORIC_TAG }
+      );
+      const after: HistoryEntry = {
+        editor: parentEditor,
+        editorState: parentEditor.getEditorState(),
+      };
+      const kept = history.undoStack.filter((e) => !isDead(e));
+      history.undoStack.splice(0, history.undoStack.length, ...kept, before);
+      history.redoStack.length = 0;
+      history.current = after;
+      // The highlight's editor may record one more update while it unmounts.
+      setTimeout(() => {
+        if (history.current && isDead(history.current)) history.current = after;
+        for (const stack of [history.undoStack, history.redoStack]) {
+          const live = stack.filter((e) => !isDead(e));
+          stack.splice(0, stack.length, ...live);
+        }
+      }, 50);
+      parentEditor.dispatchCommand(CAN_UNDO_COMMAND, true);
+      parentEditor.dispatchCommand(CAN_REDO_COMMAND, false);
+      // Inside a callout the parent is itself a nested editor, which only
+      // passes changes up on blur or this command.
+      parentEditor.dispatchCommand(NESTED_EDITOR_UPDATED_COMMAND, undefined);
+    };
+    el.addEventListener(UNHIGHLIGHT, unwrap);
+    return () => el.removeEventListener(UNHIGHLIGHT, unwrap);
+  }, [parentEditor, lexicalNode, history]);
   return (
-    <span className={styles.highlight}>
+    <span ref={ref} className={styles.highlight}>
       <NestedLexicalEditor<Node>
         block={false}
         getContent={(n) => n.children as RootContent[]}
@@ -237,25 +341,46 @@ type HighlightPayload = {
   children: { type: "text"; value: string }[];
 };
 
-function InsertHighlight() {
+/** The highlight the editor's selection is in, if any. */
+const selectedHighlight = () => {
+  const anchor = window.getSelection()?.anchorNode;
+  const element = anchor instanceof Element ? anchor : anchor?.parentElement;
+  return element?.closest<HTMLElement>(`.${styles.highlight}`) ?? null;
+};
+
+/**
+ * Toggles a highlight: wraps the selection (or inserts an empty highlight to
+ * type into), or, inside a highlight, removes it and keeps the text.
+ */
+function ToggleHighlight() {
   const insert = usePublisher(insertDirective$) as unknown as (
     payload: HighlightPayload
   ) => void;
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    const update = () => setActive(selectedHighlight() !== null);
+    document.addEventListener("selectionchange", update);
+    return () => document.removeEventListener("selectionchange", update);
+  }, []);
   return (
     <ButtonWithTooltip
-      title="Highlight"
+      title={active ? "Remove highlight" : "Highlight"}
+      aria-pressed={active}
+      data-state={active ? "on" : "off"}
+      className={styles.toggle}
       onClick={() => {
+        const current = selectedHighlight();
+        if (current) {
+          current.dispatchEvent(new Event(UNHIGHLIGHT));
+          return;
+        }
         // The directive replaces the selection, so it must carry the
         // selected text (an empty one would delete it).
-        const selection = window.getSelection();
-        const anchor = selection?.anchorNode;
-        const element =
-          anchor instanceof Element ? anchor : anchor?.parentElement;
-        // Already inside a highlight: don't nest another one.
-        if (element?.closest(`.${styles.highlight}`)) return;
-        // With a selection, wrap it; otherwise insert an empty highlight
-        // to type into.
-        const text = selection?.toString().replace(/\s+/g, " ").trim();
+        const text = window
+          .getSelection()
+          ?.toString()
+          .replace(/\s+/g, " ")
+          .trim();
         insert({
           type: "textDirective",
           name: "highlight",
@@ -436,7 +561,7 @@ export default function PostMarkdownEditor({
             <Separator />
             <BoldItalicUnderlineToggles />
             <CodeToggle />
-            <InsertHighlight />
+            <ToggleHighlight />
             <Separator />
             <BlockTypeSelect />
             <ListsToggle />

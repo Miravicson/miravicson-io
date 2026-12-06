@@ -74,6 +74,11 @@
   outline: none;
 }
 
+/* The Highlight button while the selection is inside a highlight. */
+.toggle[data-state="on"] {
+  @apply bg-accent text-accent-foreground;
+}
+
 .callout {
   @apply my-4 rounded-md border border-l-4 bg-card px-4 py-2;
 }
