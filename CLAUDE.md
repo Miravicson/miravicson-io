@@ -21,6 +21,7 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 | Schema lint | `pnpm db:lint` |
 | New migration | `pnpm db:new <name>`, then `pnpm db:reset`, `pnpm db:test`, `pnpm db:types` |
 | Regenerate DB types | `pnpm db:types` (writes `lib/supabase/database.types.ts`) |
+| Point `pnpm dev` at the local stack | `pnpm db:env` (writes `.env.development.local`; `--force` to overwrite) |
 
 - Changes to `supabase/config.jsonc` (auth, storage, ports) need `pnpm db:stop && pnpm db:start`; `db:reset` does not reload them.
 - There is no app test suite. To verify a change, run `tsc` and `pnpm check`, build, then smoke-test the routes with `curl` against `next start` on a spare port. Check status codes, not just that the page renders.
@@ -29,7 +30,7 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 
 ## Database workflow (production safety)
 
-- **Dev never touches production.** `.env.development.local` (git-ignored, created from `pnpm exec supabase status`) points `pnpm dev` at the local stack. Next loads it before `.env.local` only when `NODE_ENV=development`, so `pnpm build` / `next start` keep using production. If it's missing, `pnpm dev` silently uses production: recreate it first.
+- **Dev never touches production.** `.env.development.local` (git-ignored, created by `pnpm db:env`) points `pnpm dev` at the local stack. Next loads it before `.env.local` only when `NODE_ENV=development`, so `pnpm build` / `next start` keep using production. If it's missing, `pnpm dev` silently uses production: recreate it first.
 - **Scripts that write data** (`scripts/*.mts`) call `ensureWritableTarget()` from `scripts/lib/target.mts`. The local stack is allowed. Anything else needs `--production` **and** the project ref, typed at the prompt or passed as `CONFIRM_PROJECT_REF`.
 - **Migrations** are numbered SQL files in `supabase/migrations/`. Supabase records applied versions per database (`supabase_migrations.schema_migrations`), and `db push` applies only new files in order, each file in one transaction.
   - Never edit a migration that has already reached production; add a new one.
