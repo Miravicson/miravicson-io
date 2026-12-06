@@ -2,33 +2,16 @@ import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import { hasEnvVars } from "../utils";
 
-const PUBLIC_ROUTE = new Set([
-  "projects",
-  "",
-  "articles",
-  "about",
-  "resume",
-  "work",
-]);
+// Routes that require a signed-in user. Everything else is public, so unknown
+// URLs fall through to the not-found page instead of redirecting to login.
+const PROTECTED_ROUTES = ["/protected"];
 
-function normalize(route: string) {
-  return route.replace(/^\/+|\/+$/g, "");
-}
-
-function startsWithPublicRoute(route: string): boolean {
-  const [prefix] = normalize(route).split("/");
-  if (!prefix) return false;
-  return PUBLIC_ROUTE.has(prefix);
-}
-
-function isPublicRoute(route: string) {
-  const r = normalize(route);
-  return (
-    PUBLIC_ROUTE.has(route) ||
-    PUBLIC_ROUTE.has(r) ||
-    startsWithPublicRoute(route)
+function isProtectedRoute(pathname: string) {
+  return PROTECTED_ROUTES.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`)
   );
 }
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -74,12 +57,7 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims;
 
-  if (
-    !isPublicRoute(request.nextUrl.pathname) &&
-    !user &&
-    !request.nextUrl.pathname.startsWith("/login") &&
-    !request.nextUrl.pathname.startsWith("/auth")
-  ) {
+  if (!user && isProtectedRoute(request.nextUrl.pathname)) {
     // no user, potentially respond by redirecting the user to the login page
     const url = request.nextUrl.clone();
     url.pathname = "/auth/login";

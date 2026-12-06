@@ -46,7 +46,7 @@
     @apply py-[1.5px];
   }
 
-  p.article-paragraph + p.article-paragraph {
+  .article-paragraph + .article-paragraph {
     margin-top: 2.5rem;
   }
 

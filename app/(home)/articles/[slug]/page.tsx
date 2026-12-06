@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import { notFound } from "next/navigation";
 import Header from "@/components/header";
 import { getAllSlugs, getPost } from "@/lib/posts";
 import { MDX } from "./mdx";
@@ -9,7 +10,9 @@ export async function generateStaticParams() {
 
 export default async function Page({ params }: PageProps<"/articles/[slug]">) {
   const { slug } = await params;
-  const { frontMatter, content } = getPost(slug);
+  const post = getPost(slug);
+  if (!post) notFound();
+  const { frontMatter, content } = post;
 
   const { title, date } = frontMatter;
 

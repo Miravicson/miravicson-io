@@ -14,7 +14,15 @@ export function getAllSlugs() {
     .map((f) => f.replace(/\.mdx$/, ""));
 }
 
+export function postExists(slug: string) {
+  return getAllSlugs().includes(slug);
+}
+
+/** Returns `null` when no post exists for `slug`. */
 export function getPost(slug: string) {
+  // Match against the known slugs (not just the filesystem) so values such as
+  // `../foo` can never resolve to a file outside POSTS_DIR.
+  if (!postExists(slug)) return null;
   const fullPath = path.join(POSTS_DIR, `${slug}.mdx`);
   const raw = fs.readFileSync(fullPath, "utf8");
   const { content, data } = matter(raw);
