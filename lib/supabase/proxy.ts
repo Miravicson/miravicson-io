@@ -5,10 +5,16 @@ import type { Database } from "./database.types";
 
 // Routes that require a signed-in user. Everything else is public, so unknown
 // URLs fall through to the not-found page instead of redirecting to login.
-const PROTECTED_ROUTES = ["/protected"];
+const PROTECTED_ROUTES = ["/protected", "/admin"];
 
-function isProtectedRoute(pathname: string) {
-  return PROTECTED_ROUTES.some(
+// Routes that also require the admin role (JWT app_metadata.role = "admin",
+// the same check as public.is_admin()). Signed-in non-admins get a real 404,
+// so the admin area isn't advertised. This is a convenience gate: the admin
+// layout and every Server Action check again, and RLS is the real guarantee.
+const ADMIN_ROUTES = ["/admin"];
+
+function matches(routes: string[], pathname: string) {
+  return routes.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`)
   );
 }
@@ -58,11 +64,29 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims;
 
-  if (!user && isProtectedRoute(request.nextUrl.pathname)) {
-    // no user, potentially respond by redirecting the user to the login page
+  const { pathname } = request.nextUrl;
+
+  if (!user && matches(PROTECTED_ROUTES, pathname)) {
+    // Not signed in: go to login, then come back here.
     const url = request.nextUrl.clone();
     url.pathname = "/auth/login";
+    url.search = "";
+    url.searchParams.set("next", pathname);
     return NextResponse.redirect(url);
+  }
+
+  if (
+    user &&
+    matches(ADMIN_ROUTES, pathname) &&
+    (user.app_metadata as { role?: string } | undefined)?.role !== "admin"
+  ) {
+    // Signed in but not an admin: render the 404 page with a 404 status.
+    // Copy the refreshed session cookies onto the rewrite response.
+    const notFound = NextResponse.rewrite(new URL("/404", request.url));
+    for (const cookie of supabaseResponse.cookies.getAll()) {
+      notFound.cookies.set(cookie);
+    }
+    return notFound;
   }
 
   // IMPORTANT: You *must* return the supabaseResponse object as it is.
