@@ -62,3 +62,12 @@ export async function getSocialLinks(): Promise<SocialLink[]> {
     showInFooter: s.show_in_footer,
   }));
 }
+
+/**
+ * The site's absolute URL without a trailing slash (profile SEO `baseUrl`),
+ * for feeds, the sitemap and structured data.
+ */
+export async function getSiteUrl(): Promise<string> {
+  const { seo } = await getProfile();
+  return (seo.baseUrl ?? "https://www.miravicson.com").replace(/\/+$/, "");
+}

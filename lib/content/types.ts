@@ -84,6 +84,11 @@ export interface PostSummary {
   readingTimeMin: number | null;
   coverUrl: string | null;
   tags: { slug: string; name: string }[];
+  /** Pinned to the top of the articles page, lowest rank first. */
+  isFeatured: boolean;
+  featuredRank: number | null;
+  /** The series this post is part of, and its part number. */
+  series: { slug: string; title: string; order: number } | null;
 }
 
 export interface PostDetail extends PostSummary {
@@ -100,5 +105,30 @@ export interface PostDetail extends PostSummary {
   seoDescription: string | null;
   noindex: boolean;
   canonicalUrl: string | null;
+  updatedAt: string | null;
+  /** Show a table of contents (when the post has enough headings). */
+  showToc: boolean;
+  /** A custom social card; when null, one is generated. */
+  ogImageUrl: string | null;
+}
+
+/** A blog topic (a `tags` row in the `topic` group). */
+export interface Topic {
+  slug: string;
+  name: string;
+  description: string | null;
+}
+
+export interface SeriesInfo {
+  slug: string;
+  title: string;
+  /** Markdown. */
+  descriptionMd: string | null;
+  coverUrl: string | null;
+}
+
+/** A post with its body, for the RSS and JSON feeds. */
+export interface FeedPost extends PostSummary {
+  bodyMd: string;
   updatedAt: string | null;
 }

@@ -14,9 +14,9 @@ The site has a home page, articles, work experience, projects, an about page and
 | **Styling & CSS** | [Tailwind CSS 4](https://tailwindcss.com) (CSS-first theme in `styles/globals.css`, via `@tailwindcss/turbopack`) + CSS Modules. [shadcn/ui](https://ui.shadcn.com) components (built on [Radix UI](https://www.radix-ui.com)) with `class-variance-authority`, `clsx`, `tailwind-merge` and `tw-animate-css`. Light/dark theme via [`next-themes`](https://github.com/pacocoursey/next-themes). See [Styling](#styling). |
 | **Fonts** | IBM Plex Sans and IBM Plex Mono through `next/font/google` (`lib/fonts.ts`) |
 | **Icons** | Lucide (interface) and [Iconify](https://iconify.design) offline sets for brand/tech logos, rendered server-side |
-| **Content management** | No external CMS. Articles are **MDX files in the repo** (`public/posts/*.mdx`) with YAML front matter parsed by `gray-matter`, rendered server-side with [`next-mdx-remote`](https://github.com/hashicorp/next-mdx-remote) and custom article components. Profile, social links, projects, experience, tech stack and SEO data live in **Supabase Postgres** and are read through `lib/content` (cached with `"use cache"`). A custom admin is planned (see `CMS_PLAN.md`). |
-| **Asset storage** | Profile and project images are hosted on **[Cloudinary](https://cloudinary.com)** and served through `next/image`. Article thumbnails/images (`public/img/blog/`) and the résumé PDF (`public/pdf/`) are static files in the repo. |
-| **Other** | `react-pdf` (in-page résumé viewer), `react-syntax-highlighter` (code blocks in articles), GitHub REST API via `axios` (latest repositories), `date-fns` |
+| **Content management** | No external CMS. Everything lives in **Supabase Postgres + Storage** and is edited in a private admin at `/admin`. Articles are Markdown with a small set of directives (highlight, image, callout), edited in [MDXEditor](https://mdxeditor.dev) and rendered on the server with unified/remark/rehype (sanitised) and [Shiki](https://shiki.style). Public pages read through `lib/content` (cached with `"use cache"` and refreshed by tag on save). See `CMS_PLAN.md`. |
+| **Asset storage** | Supabase Storage (bucket `media`), referenced from content as `media:<id>`. Older profile and project images are still on **[Cloudinary](https://cloudinary.com)** until Phase 5 moves them. The résumé PDF is in `public/pdf/`. |
+| **Other** | `react-pdf` (in-page résumé viewer), GitHub REST API via `axios` (latest repositories), `date-fns` |
 | **Tooling** | pnpm, [Biome](https://biomejs.dev) (lint + format) |
 
 ## Getting started
@@ -194,11 +194,12 @@ lib/
   content/           read layer: typed, cached getters for site content
   data/data.ts       old hard-coded content; now only the seed source
   fonts.ts           next/font definitions
-  posts.ts           reads MDX articles from public/posts
+  blog/              Markdown pipeline, directive registry, renderer, feed HTML
+  feeds/             RSS and JSON Feed builders
+  og/                generated social cards
   supabase/          Supabase clients (browser, server, proxy, public read) + generated DB types
   storage/           storage providers, mediaUrl(), media:<id> refs
 public/
-  posts/             articles (*.mdx)
   img/, pdf/         static assets
 scripts/             one-off scripts (set-admin, db:env); write scripts guard production
 supabase/
@@ -211,19 +212,9 @@ styles/globals.css   Tailwind v4 theme (tokens, breakpoints, fonts) and global s
 
 ## Writing an article
 
-1. Add `public/posts/<slug>.mdx`. The filename becomes the URL (`/articles/<slug>`).
-2. Add the front matter:
+1. Sign in with the admin account and open `/admin/posts` → **New post**.
+2. Write in the visual editor (or switch to Markdown). Toolbar buttons insert highlights, callouts and images (uploaded or picked from the media library).
+3. Set the topics, series, cover and SEO fields, then save as a draft and use **Preview** to see it on the real page.
+4. Publish now, or schedule it: scheduled posts go live on their own at that time.
 
-   ```yaml
-   ---
-   title: "Article title"
-   excerpt: "One-line summary shown on the articles page"
-   date: "2025-01-31"
-   thumbnail: "/img/blog/<slug>/cover.jpg"
-   ---
-   ```
-
-3. Write the body in Markdown/MDX. You can use these components without importing them: `ArticleParagraph`, `ArticleHeader`, `ArticleBullet`, `ArticleOrderedList`, `ArticleHighlight`, `ArticleImage` and `SyntaxHighlighter`.
-4. Put the article's images in `public/img/blog/<slug>/`.
-
-Unknown slugs return a 404.
+The post appears on `/articles`, its topic and series pages, the feeds (`/feed.xml`, `/feed.json`) and the sitemap without a redeploy. Renaming a slug keeps the old URL working with a permanent redirect; unknown slugs return a 404.

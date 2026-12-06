@@ -3,7 +3,13 @@ import { cacheLife, cacheTag } from "next/cache";
 import type { Database } from "@/lib/supabase/database.types";
 import { createPublicClient } from "@/lib/supabase/public";
 import { MEDIA_COLUMNS, urlOrNull } from "./media";
-import type { PostDetail, PostSummary } from "./types";
+import type {
+  FeedPost,
+  PostDetail,
+  PostSummary,
+  SeriesInfo,
+  Topic,
+} from "./types";
 
 // RLS shows anonymous readers posts that are published, or scheduled with a
 // publish time in the past, and archived posts (readable by URL, not listed).
@@ -34,7 +40,7 @@ async function scheduleAwareLife() {
   cacheLife({ revalidate: seconds, expire: seconds + 3600 });
 }
 
-const SUMMARY = `slug, title, subtitle, excerpt, published_at, reading_time_min, status, cover:cover_id(${MEDIA_COLUMNS}), tags:post_tags(sort_order, tag:tag_id(slug, name))`;
+const SUMMARY = `slug, title, subtitle, excerpt, published_at, reading_time_min, status, is_featured, featured_rank, series_order, series:series_id(slug, title), cover:cover_id(${MEDIA_COLUMNS}), tags:post_tags(sort_order, tag:tag_id(slug, name))`;
 
 type Row = {
   slug: string;
@@ -43,6 +49,10 @@ type Row = {
   excerpt: string | null;
   published_at: string | null;
   reading_time_min: number | null;
+  is_featured: boolean;
+  featured_rank: number | null;
+  series_order: number | null;
+  series: { slug: string; title: string } | null;
   cover: Parameters<typeof urlOrNull>[0];
   tags: { sort_order: number; tag: { slug: string; name: string } | null }[];
 };
@@ -59,6 +69,9 @@ function toSummary(p: Row): PostSummary {
     tags: p.tags
       .toSorted((a, b) => a.sort_order - b.sort_order)
       .flatMap((t) => (t.tag ? [t.tag] : [])),
+    isFeatured: p.is_featured,
+    featuredRank: p.featured_rank,
+    series: p.series ? { ...p.series, order: p.series_order ?? 0 } : null,
   };
 }
 
@@ -88,7 +101,7 @@ export async function getPostSlugs(): Promise<string[]> {
   return data.map((p) => p.slug);
 }
 
-const DETAIL = `${SUMMARY}, body_md, cover_alt, seo_title, seo_description, noindex, canonical_url, content_updated_at, cover_media:cover_id(id, alt, width, height)`;
+const DETAIL = `${SUMMARY}, body_md, cover_alt, seo_title, seo_description, noindex, canonical_url, content_updated_at, show_toc, og:og_image_id(${MEDIA_COLUMNS}), cover_media:cover_id(id, alt, width, height)`;
 
 type DetailRow = Row & {
   body_md: string;
@@ -98,6 +111,8 @@ type DetailRow = Row & {
   noindex: boolean;
   canonical_url: string | null;
   content_updated_at: string | null;
+  show_toc: boolean;
+  og: Parameters<typeof urlOrNull>[0];
   status: string;
   cover_media: {
     id: string;
@@ -138,6 +153,8 @@ export async function queryPost(
     noindex: row.noindex,
     canonicalUrl: row.canonical_url,
     updatedAt: row.content_updated_at,
+    showToc: row.show_toc,
+    ogImageUrl: urlOrNull(row.og),
   };
 }
 
@@ -163,4 +180,86 @@ export async function getRedirectedSlug(
     .maybeSingle();
   if (error) throw new Error(`Could not check redirects: ${error.message}`);
   return (data?.post as { slug: string } | null)?.slug ?? null;
+}
+
+/** A topic by slug (only topics, not skill or domain tags), or null. */
+export async function getTopic(slug: string): Promise<Topic | null> {
+  "use cache";
+  cacheTag("posts");
+  cacheLife("max");
+  const { data, error } = await createPublicClient()
+    .from("tags")
+    .select("slug, name, description")
+    .eq("group", "topic")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (error) throw new Error(`Could not load the topic: ${error.message}`);
+  return data;
+}
+
+/** A series by slug, or null. */
+export async function getSeriesInfo(slug: string): Promise<SeriesInfo | null> {
+  "use cache";
+  cacheTag("posts");
+  cacheLife("max");
+  const { data, error } = await createPublicClient()
+    .from("series")
+    .select(`slug, title, description_md, cover:cover_id(${MEDIA_COLUMNS})`)
+    .eq("slug", slug)
+    .maybeSingle();
+  if (error) throw new Error(`Could not load the series: ${error.message}`);
+  if (!data) return null;
+  return {
+    slug: data.slug,
+    title: data.title,
+    descriptionMd: data.description_md,
+    coverUrl: urlOrNull(data.cover as Parameters<typeof urlOrNull>[0]),
+  };
+}
+
+/**
+ * Live posts matching a search, newest first. Uses the `search` column
+ * (Postgres full-text search, English stemming) with web-search syntax:
+ * `"exact phrase"`, `-exclude`, `this or that`.
+ */
+export async function searchPosts(query: string): Promise<PostSummary[]> {
+  "use cache";
+  cacheTag("posts");
+  await scheduleAwareLife();
+  const q = query.trim().slice(0, 200);
+  if (!q) return [];
+  const { data, error } = await createPublicClient()
+    .from("posts")
+    .select(SUMMARY)
+    .in("status", LISTED)
+    .textSearch("search", q, { type: "websearch", config: "english" })
+    .order("published_at", { ascending: false })
+    .limit(50);
+  if (error) throw new Error(`Could not search posts: ${error.message}`);
+  return (data as unknown as Row[]).map(toSummary);
+}
+
+/** The newest live posts with their bodies, for the feeds. */
+export async function getFeedPosts(limit = 20): Promise<FeedPost[]> {
+  "use cache";
+  cacheTag("posts");
+  await scheduleAwareLife();
+  const { data, error } = await createPublicClient()
+    .from("posts")
+    .select(`${SUMMARY}, body_md, content_updated_at`)
+    .in("status", LISTED)
+    .eq("noindex", false)
+    .order("published_at", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(`Could not load the feed: ${error.message}`);
+  return (
+    data as unknown as (Row & {
+      body_md: string;
+      content_updated_at: string | null;
+    })[]
+  ).map((row) => ({
+    ...toSummary(row),
+    bodyMd: row.body_md,
+    updatedAt: row.content_updated_at,
+  }));
 }
