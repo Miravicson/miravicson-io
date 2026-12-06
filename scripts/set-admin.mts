@@ -11,22 +11,28 @@
  *   SUPABASE_URL=... SUPABASE_SECRET_KEY=... ADMIN_PASSWORD=... node scripts/set-admin.mts you@example.com
  *   ... node scripts/set-admin.mts you@example.com --revoke
  *
- * SUPABASE_URL falls back to NEXT_PUBLIC_SUPABASE_URL.
+ * SUPABASE_URL falls back to NEXT_PUBLIC_SUPABASE_URL. Any URL other than the
+ * local stack also needs --production plus the project ref confirmation
+ * (see scripts/lib/target.mts).
  */
 import { createClient, type User } from "@supabase/supabase-js";
+import { ensureWritableTarget } from "./lib/target.mts";
 
-const [email, flag] = process.argv.slice(2);
-const revoke = flag === "--revoke";
+const args = process.argv.slice(2);
+const email = args.find((a) => !a.startsWith("--"));
+const revoke = args.includes("--revoke");
 const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
 const secretKey = process.env.SUPABASE_SECRET_KEY;
 const password = process.env.ADMIN_PASSWORD;
 
 if (!email || !url || !secretKey) {
   console.error(
-    "Usage: SUPABASE_URL=... SUPABASE_SECRET_KEY=... node scripts/set-admin.mts <email> [--revoke]"
+    "Usage: SUPABASE_URL=... SUPABASE_SECRET_KEY=... node scripts/set-admin.mts <email> [--revoke] [--production]"
   );
   process.exit(1);
 }
+
+await ensureWritableTarget(url, args);
 
 const supabase = createClient(url, secretKey, {
   auth: { persistSession: false, autoRefreshToken: false },
