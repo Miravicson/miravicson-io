@@ -1,21 +1,24 @@
 import type { Metadata } from "next";
 import { ThemeProvider } from "next-themes";
-import userData from "@/lib/data/data";
+import { getProfile } from "@/lib/content";
 import { ibm } from "@/public/fonts/fonts";
 import "../styles/globals.css";
 
-export const metadata: Metadata = {
-  metadataBase: new URL("https://miravicson.com"),
-  title: userData.SEO.summary.title,
-  description: userData.SEO.summary.description,
-  keywords: [
-    "Victor Chiagozie Ughonu",
-    "Miravicson",
-    "Intel Student Ambassador, Nigeria",
-    "Full-stack Software Engineer",
-    "CTO Bloomers.ng",
-  ],
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { seo } = await getProfile();
+  return {
+    metadataBase: new URL("https://miravicson.com"),
+    title: seo.summary.title,
+    description: seo.summary.description,
+    keywords: [
+      "Victor Chiagozie Ughonu",
+      "Miravicson",
+      "Intel Student Ambassador, Nigeria",
+      "Full-stack Software Engineer",
+      "CTO Bloomers.ng",
+    ],
+  };
+}
 
 export default function RootLayout({
   children,

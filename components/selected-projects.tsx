@@ -1,5 +1,4 @@
-"use client";
-import userData from "@/lib/data/data";
+import { getFeaturedProjects } from "@/lib/content";
 import SelectedProjectCard from "./selected-project-card";
 import SubDuedHeader from "./subdued-header";
 import ViewAllButton from "./view-all-button";
@@ -10,7 +9,8 @@ function colSpanForIndex(i: number) {
   return colClasses[i % colClasses.length];
 }
 
-export default function SelectedProjects() {
+export default async function SelectedProjects() {
+  const featured = await getFeaturedProjects();
   const renderSelectedProjects = (
     selectedProject: { coverImage: string; link: string; title: string },
     index: number
@@ -28,9 +28,14 @@ export default function SelectedProjects() {
     );
   };
 
-  const selectedProjects = userData.selectedProjects.map(
-    renderSelectedProjects
-  );
+  const selectedProjects = featured
+    .filter((p) => p.coverUrl)
+    .map((p) => ({
+      title: p.title,
+      link: p.url ?? "#",
+      coverImage: p.coverUrl as string,
+    }))
+    .map(renderSelectedProjects);
 
   return (
     <div>

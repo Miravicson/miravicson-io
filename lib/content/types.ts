@@ -1,0 +1,72 @@
+/**
+ * Content shapes used by pages and components. They are deliberately free of
+ * Supabase types: only lib/content/* knows where the data comes from.
+ */
+
+export interface SiteSeo {
+  summary: {
+    title: string;
+    description: string;
+    image?: string;
+    type?: string;
+  };
+  keywords?: string;
+  author?: string;
+  baseUrl?: string;
+  ogSiteName?: string;
+  twitterSite?: string;
+}
+
+export interface Profile {
+  name: string;
+  designation: string;
+  email: string | null;
+  location: string | null;
+  githubUsername: string | null;
+  avatarUrl: string | null;
+  avatarSmallUrl: string | null;
+  aboutTitle: string | null;
+  /** About text split into paragraphs (Markdown source, one per entry). */
+  aboutParagraphs: string[];
+  currentProject: string | null;
+  currentProjectUrl: string | null;
+  resumeUrl: string | null;
+  seo: SiteSeo;
+}
+
+export interface SocialLink {
+  network: string;
+  label: string;
+  url: string;
+  /** Icon reference, e.g. `iconify:simple-icons:github`. */
+  icon: string | null;
+  showInHeader: boolean;
+  showInFooter: boolean;
+}
+
+export interface Project {
+  slug: string;
+  title: string;
+  url: string | null;
+  imageUrl: string | null;
+  /** Home-page card image; falls back to imageUrl. */
+  coverUrl: string | null;
+  isFeatured: boolean;
+}
+
+export interface Experience {
+  title: string;
+  company: string;
+  companyUrl: string | null;
+  employmentType: string;
+  startDate: string;
+  endDate: string | null;
+  summary: string | null;
+}
+
+export interface TechStackItem {
+  slug: string;
+  name: string;
+  /** Icon reference, e.g. `iconify:simple-icons:typescript`. */
+  icon: string | null;
+}

@@ -982,6 +982,7 @@ export type Database = {
       };
       projects: {
         Row: {
+          cover_image_id: string | null;
           created_at: string;
           end_date: string | null;
           id: string;
@@ -1000,6 +1001,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          cover_image_id?: string | null;
           created_at?: string;
           end_date?: string | null;
           id?: string;
@@ -1017,6 +1019,7 @@ export type Database = {
           url?: string | null;
         };
         Update: {
+          cover_image_id?: string | null;
           created_at?: string;
           end_date?: string | null;
           id?: string;
@@ -1034,6 +1037,13 @@ export type Database = {
           url?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "projects_cover_image_id_fkey";
+            columns: ["cover_image_id"];
+            isOneToOne: false;
+            referencedRelation: "media";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "projects_image_id_fkey";
             columns: ["image_id"];
