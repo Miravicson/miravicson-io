@@ -98,7 +98,12 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 - Draft preview: `/api/draft?id=<post id>` (admin only) enables draft mode; the article page then reads through `lib/content/preview.ts` with the admin's session (RLS hides drafts from anyone else). In draft mode a missing post is a soft 404 (200 + noindex).
 - Scheduled posts go live on their own: the post getters call `next_scheduled_post_at()` and expire their cache then (`scheduleAwareLife` in `lib/content/posts.ts`).
 - Custom elements: `:highlight[text]`, `::image{src="media:<id>" alt caption size=inline|wide|full}`, `:::callout[Title]{type=note|tip|warning|danger}` (label before attributes). Code fences take a meta: ```` ```ts title="x.ts" {2,4-5} showLineNumbers ````.
-- `public/posts/*.mdx` and `public/img/blog/` stay only as the source for `scripts/migrate-mdx-posts.mts` (`--dry-run` prints the Markdown) until production has been migrated.
+- Public blog routes: `/articles` (featured, topic chips, search `?q=` in Suspense: the full list is the prerendered fallback), `/articles/tags/<tag>`, `/articles/series/<slug>`, per-post `opengraph-image` / `twitter-image`, `/feed.xml`, `/feed.json`, `/sitemap.xml`, `/robots.txt`. Topic and series pages 404 when nothing live uses them; like the post page, their `generateStaticParams` return a placeholder when empty.
+- List logic (featured, topics, series, older/newer, related) is pure functions over `getPublishedPosts()` in `lib/content/post-lists.ts`; no extra queries per page.
+- Heading ids and the table of contents come from `lib/blog/pipeline.ts` (after sanitising). `lib/blog/tree.ts` caches the rendered tree, shared by the page, the TOC and the feeds. Feeds use `lib/blog/html.ts`, which turns custom elements into plain HTML with absolute URLs; a new registry component needs a case there too.
+- Page metadata merges shallowly: a page that sets `alternates` (canonical) must also pass `types: FEED_LINKS` (`lib/feeds/links.ts`), or the feed links disappear from that page.
+- Absolute URLs (feeds, sitemap, robots, JSON-LD) come from `getSiteUrl()` (`profile.seo.baseUrl`). Use the canonical host there (`https://www.miravicson.com`).
+- The MDX sources and import script were removed after the production import. A local `pnpm db:reset` leaves no posts: write some in `/admin/posts`.
 - Format post dates in UTC (`toISOString`); `Intl.DateTimeFormat` fails the prerender under Cache Components.
 
 ## Environment

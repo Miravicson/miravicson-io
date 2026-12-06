@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ThemeProvider } from "next-themes";
 import { getProfile } from "@/lib/content";
+import { FEED_LINKS } from "@/lib/feeds/links";
 import { ibm, ibmMono } from "@/lib/fonts";
 import "../styles/globals.css";
 
@@ -17,6 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(baseUrl),
     title,
+    alternates: { types: FEED_LINKS },
     description,
     keywords,
     // Images come from app/opengraph-image.png and app/twitter-image.png.

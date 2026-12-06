@@ -1,115 +1,33 @@
-import { compareDesc } from "date-fns";
-import { groupBy, orderBy } from "lodash-es";
-import Link from "next/link";
-import type React from "react";
-import type { ReactElement } from "react";
-import type { IArticle } from "@/app/(home)/articles/articles";
-import ReadMoreButton from "./read-more-button";
+import { PostGrid } from "@/components/blog/post-card";
+import type { PostSummary } from "@/lib/content";
 import SubDuedHeader from "./subdued-header";
 
-interface Props {
-  articles: Omit<IArticle, "body">[];
-}
-
-function ArticleCardContainer({
-  children,
-  articles,
-}: {
-  children(value: Omit<IArticle, "body">[]): React.ReactElement[];
-  articles: Omit<IArticle, "body">[];
-}) {
-  const sortedArticles = articles.sort((article1, article2) =>
-    compareDesc(new Date(article1.date), new Date(article2.date))
-  );
-  return (
-    <div
-      className={`grid grid-cols-articles-card-container gap-[2rem] bmd:gap-[4rem]`}
-    >
-      {children(sortedArticles)}
-    </div>
-  );
-}
-
-function ArticleCard({ title, excerpt }: Omit<IArticle, "body">) {
-  return (
-    <div className={`group`}>
-      <h2 className={`text-[1.125rem] font-medium leading-[1.4em] mb-[0.5em]`}>
-        {title}
-      </h2>
-      <p
-        className={`line-clamp-3 text-[0.9375rem] opacity-[0.75] leading-[1.6em] m-0 text-paragraph-text`}
-      >
-        {excerpt}
-      </p>
-      <ReadMoreButton className={`mt-[1rem]`} />
-    </div>
-  );
-}
-
-function ArticlesByYearSection({
-  articleByYear,
-}: {
-  articleByYear: [string, Omit<IArticle, "body">[]];
-}) {
-  return (
-    <div
-      className={`relative pt-[3rem] pb-[4rem] bmd:pt-[8rem]`}
-      key={articleByYear[0]}
-    >
-      <SubDuedHeader
-        className={`absolute right-0 top-[-1.25rem] sm:top-[-2.1875rem] text-[6rem] xxs:text-[6rem] xs:text-[6rem] sm:text-[6rem] md:text-[15rem] bmd:text-[15rem] lg:text-[15rem] z-[-1]`}
-      >
-        {articleByYear[0]}
-      </SubDuedHeader>
-
-      <ArticleCardContainer articles={articleByYear[1]}>
-        {(articles: Omit<IArticle, "body">[]) => {
-          return articles.map((article) => {
-            return (
-              <Link key={article.slug} href={`/articles/${article.slug}`}>
-                <ArticleCard key={article.slug} {...article} />
-              </Link>
-            );
-          });
-        }}
-      </ArticleCardContainer>
-    </div>
-  );
-}
-
-function ArticleGroup({ articles }: Props): ReactElement {
-  const groupedArticles = groupBy(articles, (article: IArticle) =>
-    new Date(article.date).getUTCFullYear()
-  );
-
-  const orderedEntries = orderBy(
-    Object.entries(groupedArticles),
-    [(articleEntry) => articleEntry[0]],
-    ["desc"]
-  );
-
-  // Convert only if we're sure of the structure
-  const groupedArticlesByYear: [
-    string,
-    [Omit<IArticle, "body">, ...Omit<IArticle, "body">[]],
-  ][] = orderedEntries
-    .filter((entry) => entry[1].length > 0)
-    .map(([year, articles]) => [
+/** Posts grouped by publish year (UTC), newest year first. */
+function byYear(posts: PostSummary[]): [string, PostSummary[]][] {
+  const groups = new Map<string, PostSummary[]>();
+  for (const post of posts) {
+    const year = post.publishedAt.slice(0, 4);
+    groups.set(year, [...(groups.get(year) ?? []), post]);
+  }
+  return [...groups.entries()]
+    .toSorted(([a], [b]) => b.localeCompare(a))
+    .map(([year, list]) => [
       year,
-      articles as [Omit<IArticle, "body">, ...Omit<IArticle, "body">[]],
+      list.toSorted((a, b) => b.publishedAt.localeCompare(a.publishedAt)),
     ]);
+}
+
+export default function ArticleGroup({ posts }: { posts: PostSummary[] }) {
   return (
-    <section className={`space-y-4`}>
-      {groupedArticlesByYear.map((articleByYear) => {
-        return (
-          <ArticlesByYearSection
-            articleByYear={articleByYear}
-            key={articleByYear[0]}
-          />
-        );
-      })}
+    <section className="space-y-4">
+      {byYear(posts).map(([year, list]) => (
+        <div key={year} className="relative pt-[3rem] pb-[4rem] bmd:pt-[8rem]">
+          <SubDuedHeader className="absolute top-[-1.25rem] right-0 z-[-1] text-[6rem] sm:top-[-2.1875rem] md:text-[15rem]">
+            {year}
+          </SubDuedHeader>
+          <PostGrid posts={list} />
+        </div>
+      ))}
     </section>
   );
 }
-
-export default ArticleGroup;

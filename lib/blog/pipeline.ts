@@ -253,6 +253,46 @@ function rehypeLiftImages() {
   };
 }
 
+/** Plain text of a hast node. */
+export function hastText(node: HastRoot | ElementContent): string {
+  if (node.type === "text") return node.value;
+  if ("children" in node) {
+    return (node.children as ElementContent[]).map(hastText).join("");
+  }
+  return "";
+}
+
+/** `Some Heading!` → `some-heading`. */
+export function slugify(text: string): string {
+  return (
+    text
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "section"
+  );
+}
+
+const HEADINGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
+
+/**
+ * Ids on headings, so the table of contents (and readers) can link to them.
+ * Runs after sanitising, and the ids come from the heading text only.
+ */
+function rehypeHeadingIds() {
+  return (tree: HastRoot) => {
+    const seen = new Map<string, number>();
+    visit(tree, "element", (node) => {
+      if (!HEADINGS.has(node.tagName)) return;
+      const base = slugify(hastText(node));
+      const n = seen.get(base) ?? 0;
+      seen.set(base, n + 1);
+      node.properties.id = n ? `${base}-${n}` : base;
+    });
+  };
+}
+
 const processor = unified()
   .use(remarkParse)
   .use(remarkGfm)
@@ -262,10 +302,31 @@ const processor = unified()
   .use(remarkRehype)
   .use(rehypeSanitize, schema)
   .use(rehypeLiftImages)
+  .use(rehypeHeadingIds)
   .use(rehypeShiki);
 
 export async function markdownToHast(markdown: string): Promise<HastRoot> {
   return (await processor.run(processor.parse(markdown))) as HastRoot;
+}
+
+export interface TocEntry {
+  id: string;
+  text: string;
+  depth: 2 | 3;
+}
+
+/**
+ * Table of contents: the post's level 2 and 3 headings (Markdown `##` and
+ * `###`; a `#` renders as h2 on the page, so it counts as level 2).
+ */
+export function tocOf(tree: HastRoot): TocEntry[] {
+  const out: TocEntry[] = [];
+  visit(tree, "element", (node) => {
+    const depth = { h1: 2, h2: 2, h3: 3 }[node.tagName] as 2 | 3 | undefined;
+    if (!depth) return;
+    out.push({ id: String(node.properties.id), text: hastText(node), depth });
+  });
+  return out;
 }
 
 /** Media ids referenced by images in a rendered tree. */
