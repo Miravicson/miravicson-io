@@ -8,7 +8,7 @@ export default async function AdminDashboard() {
     { label: "Projects", value: c.projects, href: "/admin/projects" },
     { label: "Roles", value: c.experiences, href: "/admin/experience" },
     { label: "Skills", value: c.skills, href: "/admin/skills" },
-    { label: "Media", value: c.media },
+    { label: "Media", value: c.media, href: "/admin/media" },
     {
       label: "Social links",
       value: c.socialLinks,

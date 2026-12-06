@@ -1,11 +1,16 @@
 import { updatePrivateAction, updateProfileAction } from "@/app/admin/actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { TextAreaField, TextField } from "@/components/admin/fields";
+import { MediaSelect } from "@/components/admin/media-select";
 import { PageHeader, Section } from "@/components/admin/section";
+import { getMediaOptions } from "@/lib/admin/content";
 import { getProfileForEdit } from "@/lib/admin/profile";
 
 export default async function ProfilePage() {
-  const { profile: p, private: priv } = await getProfileForEdit();
+  const [{ profile: p, private: priv }, media] = await Promise.all([
+    getProfileForEdit(),
+    getMediaOptions(),
+  ]);
   return (
     <>
       <PageHeader
@@ -64,6 +69,13 @@ export default async function ProfilePage() {
               defaultValue={p.current_project_url}
             />
           </div>
+          <MediaSelect
+            name="avatar_id"
+            label="Profile picture"
+            hint="On the About page."
+            defaultValue={p.avatar_id}
+            options={media}
+          />
           <TextAreaField
             name="about_title"
             label="About: intro line"
