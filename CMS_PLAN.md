@@ -9,7 +9,7 @@ Branch: `feat/supabase-cms` (cut from `main` @ `4869872` on 2026-12-05). Each ph
 | 0 | Branch + written plan | DONE |
 | 1 | Foundation: Supabase CLI, migrations, RLS, storage bucket, types | DONE (production schema applied 2026-12-05) |
 | 2 | Read layer + seed from `lib/data/data.ts` (no visible change) | DONE locally (branch `feat/cms-2-read-layer`); production migration applied, production seed pending |
-| 3 | Admin area (`/admin`) | IN PROGRESS: 3a (shell, Profile & About, SEO, social links) in PR #26; 3b (projects, experience, skills) done locally; 3c media library; 3d posts (with Phase 4) |
+| 3 | Admin area (`/admin`) | IN PROGRESS: 3a merged (#26); 3b (projects, experience, skills) and 3c (media library) done locally, not pushed; 3d posts (with Phase 4) |
 | S | Styling consolidation: Tailwind v4 + CSS Modules (plain CSS or SCSS) | DONE (branch `feat/styling-s1-tailwind4`, Java icon migration applied to production); Shiki swap moves to Phase 4 |
 | 4 | Blog: component registry, MDXEditor (visual ⇄ Markdown), feed features, MDX migration | TODO |
 | 5 | Gradual Cloudinary → Supabase Storage migration | TODO |
@@ -275,7 +275,7 @@ Delivered in slices, one PR each:
   - Gate, layer 2: `lib/admin/auth.ts`. `requireAdmin()` (pages, behind the layout's `<Suspense>`, `notFound()` otherwise) and `adminClient()` (Server Actions, throws). Layer 3 is RLS.
   - Data: `lib/admin/*` only (pages never import `@supabase/*`). Forms: `components/admin/action-form.tsx` (`useActionState`) + `fields.tsx`; zod 4 schemas in `lib/admin/schemas.ts`; actions in `app/admin/actions.ts` call `updateTag` with the tags in `lib/content`.
   - Supabase silently filters an UPDATE that RLS denies (no error, 0 rows): the end-to-end test checks the stored value, not the success message.
-- **3a** is in PR #26.
+- **3a** merged in PR #26.
 - **3b (done locally, branch `feat/cms-3b-admin-content`, stacked on 3a):** projects, experience, skills. No migration.
   - Lists: `components/admin/sortable-list.tsx`. Drag and drop (native HTML5, no new dependency) plus up/down buttons for the keyboard; the order saves on drop (`writeOrder` rewrites `sort_order` 0..n and refuses a stale list). Inline toggles: featured/visible, visible, tech stack.
   - Projects: create (added last), edit, delete; image and cover picked from existing media (`components/admin/media-select.tsx`, with preview).
@@ -283,7 +283,14 @@ Delivered in slices, one PR each:
   - Skills: create, edit, delete; aliases; icon picker (`components/admin/icon-picker.tsx`) searches the installed Iconify sets through a Server Action, so the sets never ship to the browser. Results are debounced and stale responses are dropped.
   - Not here: skill tags (the `tags` table is empty; tags arrive with Topics in 3d), experience ↔ skill links and full CV editing (Phase 7), uploads (3c).
   - Unknown ids render the 404 page with status 200 + `noindex` (`notFound()` runs in the streamed part; known Cache Components behaviour). Admin-only, so acceptable.
-- **3c:** media library (upload to Storage via `lib/storage`, alt text, in-use check on delete).
+- **3c (done locally, branch `feat/cms-3c-media`, stacked on 3b):** media library at `/admin/media`. No migration.
+  - Upload: `components/admin/media-uploader.tsx`. Pick or drop files; each needs alt text (pre-filled from the file name). Type and size are checked in the browser against `lib/storage/limits.ts` (mirrors the bucket). The file goes from the browser straight to Storage (`lib/storage/browser.ts`, the admin's session, storage RLS), avoiding Vercel's 4.5 MB request limit. Path: `library/<yyyy>/<mm>/<random>-<name>.<ext>`.
+  - Then `registerUploadAction` inserts the `media` row. Type and size come from Storage (`info()`), not the browser; dimensions come from the browser. If that fails, the uploaded file is removed.
+  - Library grid (source, dimensions, usage count) and a detail page (preview, facts, copy `media:<id>` / URL, alt text and caption, where it is used, delete).
+  - In-use check (`lib/admin/media.ts` `collectUses`): every foreign key to `media` plus `media:<id>` references in post bodies and skill/social-link icons. Delete is refused while anything uses the file (button disabled and checked again on the server). Row first, then the Storage object; external (Cloudinary) rows are only unregistered.
+  - `supabase/tests/database/media.test.sql` fails if a new column references `media` (update `collectUses`) or if the bucket's size/type rules drift from `lib/storage/limits.ts`.
+  - Profile & About gained a profile-picture picker (the large picture; the small one isn't shown anywhere yet). Every media picker links to the library.
+  - Not here: moving Cloudinary files into Storage (Phase 5), image editing, `post_revisions` references (posts arrive in 3d).
 - **3d:** posts, together with Phase 4 (MDXEditor).
 
 - Add `/admin` to `PROTECTED_ROUTES` in `lib/supabase/proxy.ts`. `app/admin/layout.tsx` also checks `is_admin` on the server and calls `notFound()` for anyone else.
@@ -515,4 +522,5 @@ None blocking. Phase 8 (AI) needs an LLM provider and model chosen when it start
 | 2026-12-07 | S | Production: backup `backups/20261205-223711-prod-*.sql`; applied `20261207120000_java_icon.sql` | `migration list --remote` 9/9 ✅ · `db lint --remote` clean ✅ · public read: Java skill → `iconify:bxl:java` ✅ |
 | 2026-12-07 | 3a | Admin shell + dashboard, Profile & About, private details, SEO, social links; proxy admin gate (404 for non-admins), `?next=` after login; zod 4, `server-only` | `tsc` ✅ · `pnpm check` 0 errors ✅ · build against local stack ✅ (admin routes partially prerendered) · browser e2e 21/21: signed-out 307 → login, non-admin 404, admin saves appear on the public site without a rebuild (designation, `<title>`, social link add/delete), validation keeps input, duplicate network rejected, no console errors ✅ · public routes unchanged ✅ |
 | 2026-12-07 | 3b | Projects (drag/arrow reorder, featured/visible toggles, media pickers), experience (roles, organisations, highlights), skills (icon picker, aliases, tech-stack toggle) | `tsc` ✅ · `pnpm check` 0 errors ✅ · build against local stack ✅ · browser e2e 33/33 (reorder by arrows and drag reflected on `/projects`; featured toggle on `/`; create/validate/duplicate/delete for projects, roles and skills; new organisation created once and removed with its last role; highlight add/edit/delete; icon search returns only current-query results) ✅ · 3a e2e 21/21 ✅ · row counts restored ✅ · public routes unchanged ✅ |
+| 2026-12-07 | 3c | Media library: browser → Storage uploads with alt text, server-verified registration, library grid + detail (alt/caption, usage, copy ref/URL), delete with in-use check; profile-picture picker; drift tests | `db:test` 41 ✅ (new `media.test.sql`) · `tsc` ✅ · `pnpm check` 0 errors ✅ · build ✅ · e2e 25/25 (type/size rejected in the browser; empty alt blocked; PNG row has storage path, server-read type/size, 120×80; PDF without dimensions; public URL 200; picked in a project and as profile picture, visible on `/projects` and `/about`; delete blocked while used, then row and file removed) ✅ · tampered delete of an in-use file refused by the server ✅ · 3a 21/21, 3b 33/33 ✅ · public routes unchanged ✅ · found and fixed: a second file selection was ignored (live `FileList` read after the input was cleared) |
 | 2026-12-05 | 0 | CV-grade data model (organisations, roles, highlights, skills + tags, lenses, variants, JSON Resume); Phases 7–8 added | — |

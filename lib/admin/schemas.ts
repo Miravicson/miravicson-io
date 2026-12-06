@@ -70,6 +70,11 @@ export const profileSchema = z.object({
   current_project: optionalText(120),
   current_project_url: optionalUrl,
   resume_url: optionalUrl,
+  avatar_id: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || z.uuid().safeParse(v).success, "Invalid choice.")
+    .transform((v) => (v === "" ? null : v)),
 });
 
 export const seoSchema = z.object({
