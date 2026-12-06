@@ -15,10 +15,35 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 | Serve the build | `pnpm exec next start -p <port>` |
 | Type-check | `pnpm exec tsc --noEmit` |
 | Lint + format check | `pnpm check` (Biome; `pnpm check:fix` to apply) |
+| Local Supabase (needs Docker) | `pnpm db:start` / `pnpm db:stop` |
+| Apply migrations locally | `pnpm db:reset` (wipes the **local** DB only) |
+| Database tests (pgTAP) | `pnpm db:test` (`supabase/tests/database/*.test.sql`) |
+| Schema lint | `pnpm db:lint` |
+| New migration | `pnpm db:new <name>`, then `pnpm db:reset`, `pnpm db:test`, `pnpm db:types` |
+| Regenerate DB types | `pnpm db:types` (writes `lib/supabase/database.types.ts`) |
+| Point `pnpm dev` at the local stack | `pnpm db:env` (writes `.env.development.local`; `--force` to overwrite) |
 
-- There is no test suite. To verify a change, run `tsc` and `pnpm check`, build, then smoke-test the routes with `curl` against `next start` on a spare port. Check status codes, not just that the page renders.
+- Changes to `supabase/config.jsonc` (auth, storage, ports) need `pnpm db:stop && pnpm db:start`; `db:reset` does not reload them.
+- There is no app test suite. To verify a change, run `tsc` and `pnpm check`, build, then smoke-test the routes with `curl` against `next start` on a spare port. Check status codes, not just that the page renders.
 - Biome is the only linter/formatter: double quotes, semicolons, 2 spaces, 80 columns. ESLint and Prettier were removed, so don't add them back. `pnpm check` should report 0 errors. There are known warnings, tracked in `DEPENDENCY_UPGRADE_STATE.md`.
 - `next build` rewrites `next-env.d.ts`. Don't commit that change.
+
+## Database workflow (production safety)
+
+- **Dev never touches production.** `.env.development.local` (git-ignored, created by `pnpm db:env`) points `pnpm dev` at the local stack. Next loads it before `.env.local` only when `NODE_ENV=development`, so `pnpm build` / `next start` keep using production. If it's missing, `pnpm dev` silently uses production: recreate it first.
+- **Scripts that write data** (`scripts/*.mts`) call `ensureWritableTarget()` from `scripts/lib/target.mts`. The local stack is allowed. Anything else needs `--production` **and** the project ref, typed at the prompt or passed as `CONFIRM_PROJECT_REF`.
+- **Migrations** are numbered SQL files in `supabase/migrations/`. Supabase records applied versions per database (`supabase_migrations.schema_migrations`), and `db push` applies only new files in order, each file in one transaction.
+  - Never edit a migration that has already reached production; add a new one.
+  - No schema changes in the dashboard. If one happens, capture it with `supabase db diff --remote -f <name>`.
+  - Every new table needs RLS plus a pgTAP test in `supabase/tests/database/`.
+  - Breaking changes use expand → contract: add the new shape and deploy code that uses it, then remove the old shape in a later migration. A migration must work with the code that is live at the time.
+- **Releasing a schema change:**
+  1. Local: `pnpm db:reset && pnpm db:test && pnpm db:lint && pnpm db:types`, then the app checks.
+  2. PR: include the output of `pnpm exec supabase db push --remote --dry-run`. Supabase CLI 3.x commands target the **local** stack unless given `--remote` (`--linked` is deprecated). Check the `Target:` line in every output.
+  3. Before pushing: `pnpm exec supabase db dump --remote -f backups/<timestamp>-prod-schema.sql`, and again with `--data-only`. `backups/` is git-ignored because dumps can hold personal data. The Free plan has no point-in-time restore.
+  4. `pnpm exec supabase db push --remote`, **only with the user's explicit go-ahead**, just before merging the code that needs it.
+  5. Merge; Vercel deploys.
+- **Never** run `db push --remote`, `db reset --remote`, `db dump --remote`, or any command against the production project, or point a script at it, without the user's explicit go-ahead in the current conversation.
 
 ## Layout
 
@@ -26,6 +51,11 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 - `app/not-found.tsx`: 404 page for unmatched URLs. It reuses the `(home)` layout and 404 UI, because `(home)/not-found.tsx` only covers routes inside that group.
 - `app/auth/*`, `app/protected/`: Supabase auth pages from the starter.
 - `proxy.ts` → `lib/supabase/proxy.ts`: Next 16's "Proxy" (formerly middleware). It refreshes the Supabase session and redirects logged-out users only on routes listed in `PROTECTED_ROUTES`. Every other route is public.
+- **Content system (in progress, see `CMS_PLAN.md`):** content is moving into Supabase Postgres + Storage.
+  - Layering rule: pages and components never import `@supabase/*`. They read through `lib/content/*`, and files go through `lib/storage/*`. Only those modules and `lib/supabase/*` know Supabase exists.
+  - `lib/supabase/public.ts` is the cookie-less read client (safe inside `"use cache"`). `lib/supabase/server.ts` / `client.ts` carry the user session.
+  - Access rules: RLS on every table. `public.is_admin()` (JWT `app_metadata.role = admin`) is the only admin check. Make a user admin with `node scripts/set-admin.mts <email>` (needs `SUPABASE_URL` and `SUPABASE_SECRET_KEY`).
+  - Files are referenced as `media:<id>`. `mediaUrl()` in `lib/storage` is the only place that turns a media row into a URL.
 - `lib/posts.ts`: reads articles from `public/posts/*.mdx` (front matter via `gray-matter`). `getPost(slug)` returns `null` for unknown slugs, and the page calls `notFound()`.
 - `app/(home)/articles/[slug]/mdx.tsx`: renders posts with `next-mdx-remote` v6. `blockJS: false` is deliberate, because the posts pass JS props such as `list={[...]}`. `blockDangerousJS` stays on.
 - `lib/data/data.ts`: site content and SEO data.
