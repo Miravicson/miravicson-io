@@ -79,7 +79,7 @@ export default async function AboutMe() {
             {profile.aboutParagraphs.map((desc, idx) => (
               <p
                 key={idx}
-                className="mb-4 text-[1.125rem] leading-[1.7] break-words"
+                className="mb-4 text-[1.125rem] leading-[1.7] wrap-break-word"
               >
                 {desc}
               </p>
