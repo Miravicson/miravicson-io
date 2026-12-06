@@ -14,16 +14,26 @@
  * SUPABASE_URL falls back to NEXT_PUBLIC_SUPABASE_URL. Any URL other than the
  * local stack also needs --production plus the project ref confirmation
  * (see scripts/lib/target.mts).
+ *
+ * Local stack only: the email and password default to LOCAL_ADMIN_EMAIL and
+ * LOCAL_ADMIN_PASSWORD (written to .env.development.local by `pnpm db:env`).
+ * They are ignored for any other target, so a local password can never be
+ * used to create a production account.
  */
 import { createClient, type User } from "@supabase/supabase-js";
-import { ensureWritableTarget } from "./lib/target.mts";
+import { describeTarget, ensureWritableTarget } from "./lib/target.mts";
 
 const args = process.argv.slice(2);
-const email = args.find((a) => !a.startsWith("--"));
 const revoke = args.includes("--revoke");
 const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
 const secretKey = process.env.SUPABASE_SECRET_KEY;
-const password = process.env.ADMIN_PASSWORD;
+const isLocal = url ? describeTarget(url).isLocal : false;
+const email =
+  args.find((a) => !a.startsWith("--")) ??
+  (isLocal ? process.env.LOCAL_ADMIN_EMAIL : undefined);
+const password =
+  process.env.ADMIN_PASSWORD ??
+  (isLocal ? process.env.LOCAL_ADMIN_PASSWORD : undefined);
 
 if (!email || !url || !secretKey) {
   console.error(

@@ -42,6 +42,11 @@ if (!API_URL || !PUBLISHABLE_KEY || !SECRET_KEY) {
   process.exit(1);
 }
 
+// Local-only demo login. Override with env vars if you prefer other values.
+const LOCAL_ADMIN_EMAIL = process.env.LOCAL_ADMIN_EMAIL ?? "admin@example.test";
+const LOCAL_ADMIN_PASSWORD =
+  process.env.LOCAL_ADMIN_PASSWORD ?? "admin-password-123";
+
 const host = new URL(API_URL).hostname;
 if (!["127.0.0.1", "localhost"].includes(host)) {
   console.error(
@@ -59,6 +64,12 @@ writeFileSync(
 NEXT_PUBLIC_SUPABASE_URL=${API_URL}
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE_KEY}
 SUPABASE_SECRET_KEY=${SECRET_KEY}
+
+# Local admin login for /auth/login (local stack only; scripts/set-admin.mts
+# uses these by default when the target is local). Create it with:
+#   set -a; source .env.development.local; set +a; node scripts/set-admin.mts
+LOCAL_ADMIN_EMAIL=${LOCAL_ADMIN_EMAIL}
+LOCAL_ADMIN_PASSWORD=${LOCAL_ADMIN_PASSWORD}
 `
 );
 

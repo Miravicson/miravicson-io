@@ -85,14 +85,14 @@ pnpm db:env            # write .env.development.local, then restart `pnpm dev`
 pnpm dev
 ```
 
-- **Local admin account:** load the local URL and key from `.env.development.local`, then run the script:
+- **Local admin account:** `pnpm db:env` also writes a local-only login to `.env.development.local` (`LOCAL_ADMIN_EMAIL=admin@example.test`, `LOCAL_ADMIN_PASSWORD=admin-password-123`). Override them by setting those variables before running `pnpm db:env`. Create the account once per local database (again after `pnpm db:reset`):
 
   ```bash
   set -a; source .env.development.local; set +a
-  ADMIN_PASSWORD=admin-password-123 node scripts/set-admin.mts admin@example.test
+  node scripts/set-admin.mts
   ```
 
-  Then sign in at `http://localhost:3000/auth/login`.
+  Then sign in at `http://localhost:3000/auth/login`. The script uses `LOCAL_ADMIN_*` only when the target is the local stack, so these credentials can never create a production account.
 - **Supabase Studio** (tables, storage, auth users): http://127.0.0.1:54323. Test emails go to Mailpit at http://127.0.0.1:54324.
 - **Stop the stack** with `pnpm db:stop`; local data is kept between restarts.
 
