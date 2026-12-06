@@ -1,11 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
-import userData from "@/lib/data/data";
 import { useGetLatestRepos } from "@/lib/hooks/use-get-latest-repos";
 import SubDuedHeader from "./subdued-header";
 import ViewAllButton from "./view-all-button";
-export default function LatestCode() {
-  const repositories = useGetLatestRepos();
+export default function LatestCode({
+  githubUsername,
+}: {
+  githubUsername: string;
+}) {
+  const repositories = useGetLatestRepos(githubUsername);
   const [repos, setRepos] = useState([]);
 
   useEffect(() => {
@@ -21,7 +24,7 @@ export default function LatestCode() {
         <ViewAllButton
           className={`absolute md:top-[-5rem]  lg:top-[-7rem] right-0 hidden md:flex`}
           as="link"
-          link={`https://github.com/${userData.githubUsername}`}
+          link={`https://github.com/${githubUsername}`}
         >
           View GitHub
         </ViewAllButton>
@@ -33,7 +36,7 @@ export default function LatestCode() {
       <ViewAllButton
         className={`mt-[2rem] md:hidden`}
         as="link"
-        link={`https://github.com/${userData.githubUsername}`}
+        link={`https://github.com/${githubUsername}`}
       >
         View GitHub
       </ViewAllButton>

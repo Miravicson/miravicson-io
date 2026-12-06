@@ -1,24 +1,38 @@
 import React from "react";
-import userData from "@/lib/data/data";
+import {
+  type Experience as ExperienceData,
+  getExperiences,
+} from "@/lib/content";
 import SubDuedHeader from "./subdued-header";
 
-export default function Experience() {
-  return <ExperienceCardList />;
+export default async function Experience() {
+  return <ExperienceCardList experiences={await getExperiences()} />;
 }
 
-function ExperienceCardList() {
+/** Company as shown on the card, e.g. "UpLearn (contract)". */
+function companyLabel(exp: ExperienceData) {
+  return exp.employmentType === "contract"
+    ? `${exp.company} (contract)`
+    : exp.company;
+}
+
+function ExperienceCardList({
+  experiences,
+}: {
+  experiences: ExperienceData[];
+}) {
   return (
     <div className="grid max-w-xl grid-cols-1 pt-20 mx-auto ">
-      {userData.experience.map((exp, idx) => (
-        <React.Fragment key={exp.title}>
+      {experiences.map((exp, idx) => (
+        <React.Fragment key={`${exp.company}:${exp.title}`}>
           <ExperienceCard
             title={exp.title}
-            desc={exp.desc}
-            year={exp.year}
-            company={exp.company}
-            companyLink={exp.companyLink}
+            desc={exp.summary ?? ""}
+            year={exp.startDate.slice(0, 4)}
+            company={companyLabel(exp)}
+            companyLink={exp.companyUrl ?? "#"}
           />
-          {idx === userData.experience.length - 1 ? null : (
+          {idx === experiences.length - 1 ? null : (
             <div className="flex flex-col items-center -mt-2 divider-container">
               <div className="relative z-10 w-4 h-4 bg-green-500 rounded-full">
                 <div className="relative z-10 w-4 h-4 bg-green-500 rounded-full animate-ping"></div>
