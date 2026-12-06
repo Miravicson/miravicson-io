@@ -10,10 +10,12 @@ Branch: `feat/supabase-cms` (cut from `main` @ `4869872` on 2026-12-05). Each ph
 | 1 | Foundation: Supabase CLI, migrations, RLS, storage bucket, types | TODO |
 | 2 | Read layer + seed from `lib/data/data.ts` (no visible change) | TODO |
 | 3 | Admin area (`/admin`) | TODO |
-| S | Styling consolidation: Tailwind v4 + CSS Modules (plain CSS or SCSS) | PROPOSED (pending confirmation) |
+| S | Styling consolidation: Tailwind v4 + CSS Modules (plain CSS or SCSS) | TODO (decided) |
 | 4 | Markdown posts (code highlighting, Mermaid) + MDX migration | TODO |
 | 5 | Gradual Cloudinary → Supabase Storage migration | TODO |
-| 6 | Cleanup and docs | TODO |
+| 7 | CV from data: CV sections, skills/tags, lenses, `/cv` + PDF + JSON Resume | TODO |
+| 8 | Job-description-tailored CV (AI) | LATER |
+| 6 | Cleanup and docs (runs last) | TODO |
 
 ## Context
 
@@ -37,6 +39,8 @@ Supabase is only used for auth, from the starter kit. It has no tables and no st
 - One editor (you).
 - Hosting: **Vercel**. Supabase plan: **Free** (for now).
 - **Draft previews** are wanted (see Phase 4).
+- Styling: **Tailwind v4 + CSS Modules** (plain CSS or SCSS), see Phase S.
+- Career data is modelled for **CV generation**: role-focused lenses now, job-description-tailored variants later (see CV data model).
 - Tech stack icons: icon references stored in the CMS and drawn by code (Iconify), with uploads as a fallback. See "Icons" (**decided**).
 - Blog posts are authored in **Markdown**, with code highlighting and Mermaid diagrams (see Phase 4).
 
@@ -59,10 +63,64 @@ Admin browser ──(upload, RLS: admin only)──► Supabase Storage bucket "
 |---|---|---|
 | `media` | `id`, `bucket`, `path`, `external_url` (legacy Cloudinary), `alt`, `width`, `height`, `mime`, `size`, `created_at` | Registry of every image and file. `external_url` lets Cloudinary items keep working until they're moved. |
 | `profile` (single row) | `name`, `designation`, `avatar_id`/`avatar_small_id` → media, `email`, `phone`, `address`, `about_title`, `about_md` (Markdown text), `current_project`, `current_project_url`, `resume_id` → media, `socials` jsonb, `seo` jsonb | `userData` top-level fields, `about`, `SEO`, `socialLinks`, `resumeUrl` |
-| `experiences` | `title`, `company`, `company_url`, `start_year`, `end_year`, `description`, `sort_order` | `experience[]` |
-| `projects` | `title`, `url`, `image_id` → media, `summary`, `is_featured`, `sort_order` | `projects[]` + `selectedProjects[]` (merged into one table with an `is_featured` flag) |
-| `tech_stack` | `name`, `icon` (icon reference, see "Icons"), `category`, `sort_order` | Hard-coded list in `components/tech-stack-thumbnail.tsx` |
+| `experiences`, `projects`, `skills` + CV tables | See **CV data model** below | `experience[]`, `projects[]`, `selectedProjects[]`, the tech-stack list in `components/tech-stack-thumbnail.tsx` |
 | `posts` | `slug` (unique), `title`, `excerpt`, `body_md` text (Markdown, the source of truth), `cover_id`/`thumbnail_id` → media, `tags` text[], `status` (`draft`/`published`), `published_at`, `updated_at`, `seo` jsonb | `public/posts/*.mdx` |
+
+### CV data model
+
+**Goal:** store career data as small, tagged facts. The website, the full CV, a "backend / frontend / full-stack" lens, and later a CV tailored to a job description are all **views over the same facts**. Nothing is written twice.
+
+**Organisations and roles**
+
+| Table | Key columns | Notes |
+| --- | --- | --- |
+| `organizations` | `name`, `url`, `logo_id` → media, `industry`, `location`, `description_md` | One row per company or client, so several roles at the same company (for example a promotion) share it |
+| `experiences` | `organization_id`, `title`, `employment_type` (`full_time`/`contract`/`freelance`/`internship`), `work_mode` (`remote`/`hybrid`/`onsite`), `location`, `start_date`, `end_date` (null = current), `summary_md`, `is_visible`, `sort_order` | One row per role. Dates have month precision, and duration is computed from them |
+| `experience_highlights` | `experience_id`, `text_md`, `metric` (e.g. `90%`, optional), `impact` (`cost`/`revenue`/`performance`/`scale`/`quality`/`team`/…), `priority` (1–5), `sort_order` | **The unit a CV variant chooses from:** one achievement or responsibility per row (the current `desc` paragraphs get split into these) |
+
+**Skills and tags**
+
+| Table | Key columns | Notes |
+| --- | --- | --- |
+| `skills` | `name`, `slug`, `kind` (`technical`/`non_technical`), `aliases` text[] (e.g. `Postgres`, `PSQL`), `icon` (icon ref, see "Icons"), `proficiency` (1–5, optional), `show_in_tech_stack`, `sort_order` | One catalogue for every skill, technical and non-technical. It replaces the `tech_stack` table: the site's tech stack is the skills with `show_in_tech_stack`. `aliases` help match job descriptions |
+| `tags` | `name`, `slug`, `group` (`domain`/`category`) | Domains: `frontend`, `backend`, `data`, `devops`, `cloud`, `mobile`, `ai-ml`, `testing`, `security`. Categories: `language`, `framework`, `database`, `tool`, `practice`, `leadership`, `communication`, … You can add more |
+| `skill_tags` | `skill_id`, `tag_id` | Many-to-many. Example: PostgreSQL → backend, data, database |
+| `experience_skills` | `experience_id`, `skill_id`, `note` | Skills used in each role, technical and non-technical. "Years of X" is computed from role dates |
+| `highlight_skills` | `highlight_id`, `skill_id` | Which skills an achievement shows. Highlights inherit domains through their skills |
+
+**Other CV sections** (names follow the JSON Resume standard)
+
+| Table | Key columns |
+| --- | --- |
+| `projects` | `title`, `url`, `repo_url`, `image_id` → media, `summary_md`, `role`, `start_date`, `end_date`, `is_featured`, `sort_order`, plus `project_skills` (`project_id`, `skill_id`) and `project_highlights` |
+| `education` | `institution`, `area`, `study_type`, `start_date`, `end_date`, `score`, `courses` text[] |
+| `certifications` | `name`, `issuer`, `date`, `url`, `credential_id` |
+| `awards` | `title`, `awarder`, `date`, `summary_md` |
+| `languages` | `language`, `fluency` |
+| `volunteering` | `organization`, `position`, `start_date`, `end_date`, `summary_md` |
+| Publications | Come from `posts`, with a "show on CV" flag on the post |
+
+**Lenses (role-focused CV views)**
+
+| Table | Key columns | Notes |
+| --- | --- | --- |
+| `cv_lenses` | `slug` (`fullstack`/`backend`/`frontend`/…), `title` (headline, e.g. "Backend Engineer"), `summary_md`, `is_default` | A preset view. The summary and headline are written per lens |
+| `cv_lens_weights` | `lens_id`, `tag_id`, `weight` | Example: backend lens = backend 1.0, data 0.7, devops 0.5, frontend 0.1 |
+
+- **Scoring:** a highlight's score = its `priority` × the sum of the lens weights for the domain tags of its skills.
+- **Variant:** a lens view orders and filters highlights, skills and projects by score. A role is kept if any of its highlights score above the cut-off.
+- This is deterministic and needs no AI.
+
+**Saved variants** (used by the job-description feature later)
+
+| Table | Key columns |
+| --- | --- |
+| `cv_variants` | `name`, `lens_id` (optional), `job_title`, `company`, `job_description` text, `requirements` jsonb (extracted), `selection` jsonb (chosen item ids + order), `overrides` jsonb (rewritten summary or bullets), `created_at`, `model` (if AI was used) |
+
+- Every saved variant can be re-rendered and compared with the job description later.
+- Overrides may only **rephrase** stored facts, never invent new ones (see Phase 8).
+
+**Interoperability:** a `lib/cv/to-json-resume.ts` mapper exports any variant as **JSON Resume** (jsonresume.org), the open CV schema. This gives free access to existing themes and tools, and a clean, structured input for AI features.
 
 **Security (RLS)**
 - `is_admin()` SQL function: `auth.jwt() -> 'app_metadata' ->> 'role' = 'admin'`. Set the role once on your user. `app_metadata` can't be edited by the user.
@@ -83,7 +141,7 @@ Admin browser ──(upload, RLS: admin only)──► Supabase Storage bucket "
 
 ### Phase 1: Foundation
 - Add the Supabase CLI as a dev dependency and run `supabase init`. Migrations and `seed.sql` live in the repo. Develop locally with `supabase start` (needs Docker).
-- Create the tables, `is_admin()`, RLS policies and the storage bucket and policies listed above.
+- Create **all** tables, including the CV data model, so Phase 2 seeds roles, highlights and skills straight into their final shape. Also create `is_admin()`, RLS policies and the storage bucket and policies listed above.
 - Generate types. Add `lib/supabase/public.ts`, a cookie-less read client.
 - Vercel: connect the Supabase Vercel integration (or set the env vars by hand) for Production and Preview. Add `SUPABASE_SECRET_KEY` as a **server-only** env var; it's used only to read drafts in draft mode.
 - `next.config.ts`: add the Supabase Storage host (`<ref>.supabase.co/storage/v1/object/public/**`) to `images.remotePatterns`. Keep Cloudinary.
@@ -94,7 +152,7 @@ Admin browser ──(upload, RLS: admin only)──► Supabase Storage bucket "
 - Switch every `data.ts` consumer to use these getters. Server components fetch the data and pass it as props to the 4 client components (`about-me`, `selected-projects`, `latest-code`, `navbar`). Also update `app/layout.tsx` metadata and `seo-provider`.
 - **Done when:** production HTML for all routes is the same as before (the same before/after diff method used in the dependency upgrade).
 
-### Phase S: Styling consolidation (proposed; do before Phase 3, because the admin is built on these styles)
+### Phase S: Styling consolidation (decided; do before Phase 3, because the admin is built on these styles)
 
 **Today's stack** has 9 styling pieces:
 
@@ -115,7 +173,7 @@ Other problems:
 - There are also 3 icon libraries.
 - The Inter and Rubik fonts are declared but unused, and GT Pressura's CSS variable is never attached, so `font-special` silently falls back.
 
-**Recommendation: Tailwind CSS v4 + CSS Modules (plain CSS by default, SCSS when wanted).**
+**Decision: Tailwind CSS v4 + CSS Modules (plain CSS by default, SCSS when wanted).**
 - **Tailwind v4** for layout and utilities. Its config is CSS-first (`@theme` in `globals.css`), and every design token becomes a **CSS variable**.
   - Define each colour once, with a `.dark` override. Then `text-paragraph` works in both themes, and the `d-*` duplicates go away.
   - shadcn's tokens (`--background`, `--foreground`, `--radius`, …) map onto the same palette, which fixes the broken `components/ui`.
@@ -186,6 +244,36 @@ Other problems:
 - A "Move to Storage" action, per item or for everything, in the media library. It downloads the `external_url` file, uploads it to the bucket, sets `path`, and clears `external_url`. Pages switch over automatically through `mediaUrl()`.
 - Once no `external_url` points at Cloudinary, remove it from `remotePatterns`.
 
+### Phase 7: CV from data (lenses)
+- **Seed:** `scripts/seed-from-data.ts` (Phase 2) also creates organisations and roles from `experience[]`. Each `desc` is split into draft highlights, one per sentence, for you to curate in `/admin`. Skills and tags are created from the current tech-stack list and the bold terms in `about`.
+- **Admin:**
+  - Role editor with highlight list, skills picker and drag-to-reorder.
+  - Skills catalogue with tags, aliases, icon picker and proficiency.
+  - Tag manager.
+  - Lens editor: weights per tag, with a live preview of the CV it produces.
+  - Editors for education, certifications and the other CV sections.
+- **`lib/cv/`:**
+  - `build-cv.ts(lensOrVariant)` scores and selects items and returns one typed `Cv` object.
+  - `to-json-resume.ts` exports it as JSON Resume.
+- **Rendering:**
+  - `/cv` (default lens) and `/cv/[lens]` (e.g. `/cv/backend`): print-ready HTML with a CSS print stylesheet (A4/Letter, no navigation). "Download PDF" uses the browser's print-to-PDF.
+  - Optional server-side PDF later with `@react-pdf/renderer`, which works on Vercel and needs no headless browser. `react-pdf`, which only *views* PDFs, is no longer needed once the CV is generated.
+  - `/cv.json` and `/cv/[lens].json` return the JSON Resume export.
+- **Website reuse:** the `/work` and `/about` pages render from the same roles, highlights and skills. The tech-stack component reads the skills that have `show_in_tech_stack`.
+- **Verify:**
+  - Snapshot tests of `build-cv` output for each lens, with fixed seed data.
+  - The `/cv` print output checked in headless Chrome (`--print-to-pdf`).
+  - The JSON Resume output validated against the official schema.
+
+### Phase 8: Job-description-tailored CV (AI, later)
+1. Paste a job description in `/admin/cv/new`.
+2. An LLM call with structured output extracts the requirements: required/nice-to-have skills, seniority, domain focus.
+3. Requirements are matched to `skills` by slug and alias first, then by **pgvector** embeddings of skills and highlights. pgvector is available on Supabase Free, and the embeddings are computed when content is saved.
+4. Highlights and projects are scored as in Phase 7, using weights derived from the job description instead of a lens.
+5. Optionally, the LLM rewrites the summary and selected bullets to match the job's wording. **Guardrail:** it may only use stored facts and the ids it was given; every rewritten bullet keeps a link to its source highlight; numbers must match the stored `metric`.
+6. Review and edit, then save as a `cv_variants` row, and render or export like Phase 7. Missing requirements are listed as a "gap report" so you can decide what to add.
+- LLM provider and model are chosen when this is built (API key as a server-only Vercel env var). Keep the AI behind a small interface in `lib/cv/ai/` so the provider can be swapped.
+
 ### Phase 6: Cleanup and docs
 - Delete `lib/data/data.ts` and the starter's demo pages (`/protected`, deploy button, sign-up).
 - Update `README.md` and `CLAUDE.md`: content model, admin, migrations workflow, backups.
@@ -209,7 +297,7 @@ Other problems:
 ## Icons (decided)
 
 A hybrid approach. The CMS stores *which* icon each item uses; the code provides *how* icons render.
-- `tech_stack.icon` (and later `socials`, project tech tags, etc.) stores an icon reference string:
+- `skills.icon` (and later `socials`, organisation logos, etc.) stores an icon reference string:
   - `iconify:<set>:<name>` (e.g. `iconify:simple-icons:postgresql`), resolved on the server from a bundled Iconify icon set (`@iconify-json/simple-icons` + `@iconify/utils`). The icon renders as inline SVG using `currentColor`, so it follows light/dark mode.
   - `media:<uuid>`: an uploaded SVG or PNG in Storage, for logos that aren't in any set. Render it with `<img>`, never inline, so scripts inside an SVG can't run. Only admins can upload.
 - The admin form has a searchable icon picker with a live preview, plus an upload fallback.
@@ -224,7 +312,7 @@ A hybrid approach. The CMS stores *which* icon each item uses; the code provides
 - **Package checks:** check that the unified/remark/rehype, Shiki, Mermaid, CodeMirror and Iconify packages and `@supabase/ssr` work with React 19.3 / Next 16.5 before Phase 4. Read the Next docs for any API before using it (`AGENTS.md`).
 
 ## Open questions
-1. Styling: confirm the Tailwind v4 + CSS Modules recommendation (see Phase S).
+None blocking. Phase 8 (AI) needs an LLM provider and model chosen when it starts.
 
 ## Progress log
 
@@ -233,3 +321,5 @@ A hybrid approach. The CMS stores *which* icon each item uses; the code provides
 | 2026-12-05 | 0 | Branch created, plan written | — |
 | 2026-12-05 | 0 | Recorded decisions: Vercel, Supabase Free, draft previews; icon approach proposed | — |
 | 2026-12-05 | 0 | Icon approach decided; posts switched to Markdown (Shiki, Mermaid); styling consolidation proposed (Phase S) | — |
+| 2026-12-05 | 0 | Styling decided: Tailwind v4 + CSS Modules | — |
+| 2026-12-05 | 0 | CV-grade data model (organisations, roles, highlights, skills + tags, lenses, variants, JSON Resume); Phases 7–8 added | — |
