@@ -1,13 +1,13 @@
+import { format } from "date-fns";
 import Header from "@/components/header";
 import { getAllSlugs, getPost } from "@/lib/posts";
-import { format } from "date-fns";
 import { MDX } from "./mdx";
 
 export async function generateStaticParams() {
   return getAllSlugs().map((slug) => ({ slug }));
 }
 
-export default async function Page({ params }: PageProps<'/articles/[slug]'>) {
+export default async function Page({ params }: PageProps<"/articles/[slug]">) {
   const { slug } = await params;
   const { frontMatter, content } = getPost(slug);
 

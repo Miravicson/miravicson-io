@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ReactElement } from "react";
+import type { ReactElement } from "react";
 import DownArrow from "@/components/icons/DownArrow";
 
 interface Props {

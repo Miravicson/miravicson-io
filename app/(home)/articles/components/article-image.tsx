@@ -1,5 +1,5 @@
-import React, { ReactElement } from "react";
 import Image from "next/image";
+import { type ReactElement } from "react";
 
 interface Props {
   imageUrl: string;

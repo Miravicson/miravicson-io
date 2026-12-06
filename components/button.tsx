@@ -1,5 +1,6 @@
-import React, { ReactElement } from "react";
 import Link from "next/link";
+import type React from "react";
+import type { ReactElement } from "react";
 
 export interface ButtonProps {
   as?: "link" | "button";

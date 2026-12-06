@@ -1,6 +1,6 @@
-import { ReactElement } from "react";
+import type { ReactElement } from "react";
 
-function AngledArrow({}): ReactElement {
+function AngledArrow(): ReactElement {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"

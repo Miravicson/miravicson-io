@@ -1,5 +1,5 @@
-import AngledArrow from "@/components/icons/AngledArrow";
 import Image from "next/image";
+import AngledArrow from "@/components/icons/AngledArrow";
 import Header from "./header";
 export default function Hero() {
   return (

@@ -31,7 +31,7 @@
   }
 
   .floated-profile-picture {
-    @apply float-right transform translate-x-[1.5rem]  h-[25rem] md:h-[20rem] hidden sm:block;
+    @apply float-right transform translate-x-[1.5rem] h-[25rem] md:h-[20rem] hidden sm:block;
     clip-path: inset(0 0 2% 0);
     shape-outside: inset(0 0 2% 0);
   }

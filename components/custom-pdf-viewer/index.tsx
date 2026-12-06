@@ -1,11 +1,11 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
-import { download } from "@/lib/download";
-import { useSearchParams } from "next/navigation";
-import styles from "./style.module.css";
 import ViewAllButton from "@/components/view-all-button";
+import { download } from "@/lib/download";
 import Loader from "../loader";
+import styles from "./style.module.css";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",

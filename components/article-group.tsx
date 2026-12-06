@@ -1,10 +1,11 @@
-import React, { ReactElement } from "react";
-import { orderBy, groupBy } from "lodash-es";
-import Link from "next/link";
 import { compareDesc } from "date-fns";
-import { IArticle } from "@/app/(home)/articles/articles";
-import SubDuedHeader from "./subdued-header";
+import { groupBy, orderBy } from "lodash-es";
+import Link from "next/link";
+import type React from "react";
+import type { ReactElement } from "react";
+import type { IArticle } from "@/app/(home)/articles/articles";
 import ReadMoreButton from "./read-more-button";
+import SubDuedHeader from "./subdued-header";
 
 interface Props {
   articles: Omit<IArticle, "body">[];

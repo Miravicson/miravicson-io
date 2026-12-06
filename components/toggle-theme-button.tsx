@@ -1,5 +1,5 @@
 import { useTheme } from "next-themes";
-import React, { ReactElement } from "react";
+import React, { type ReactElement } from "react";
 
 function ThemeToggleButton(): ReactElement {
   const { theme, setTheme } = useTheme();
