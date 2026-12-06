@@ -194,11 +194,14 @@
     margin: 0px;
     min-height: 100vh;
     text-size-adjust: 100%;
-    overflow-x: hidden;
+    /* clip, not hidden: hidden on both html and body makes body a scroll
+       container, and position: sticky (the post editor's toolbar) stops
+       working. */
+    overflow-x: clip;
   }
 
   body {
-    @apply bg-bottom-background relative text-primary-text z-[-2] overflow-x-hidden px-4 md:px-[5%] font-display;
+    @apply bg-bottom-background relative text-primary-text z-[-2] overflow-x-clip px-4 md:px-[5%] font-display;
   }
 }
 

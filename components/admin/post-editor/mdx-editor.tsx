@@ -227,12 +227,41 @@ const DESCRIPTORS: DirectiveDescriptor[] = [
 
 // ── Toolbar buttons ──────────────────────────────────────────────────────
 
+/**
+ * insertDirective$'s type omits `children`, but the node is created with
+ * `{ children: [], ...payload }`, so children passed here are kept.
+ */
+type HighlightPayload = {
+  type: "textDirective";
+  name: "highlight";
+  children: { type: "text"; value: string }[];
+};
+
 function InsertHighlight() {
-  const insert = usePublisher(insertDirective$);
+  const insert = usePublisher(insertDirective$) as unknown as (
+    payload: HighlightPayload
+  ) => void;
   return (
     <ButtonWithTooltip
       title="Highlight"
-      onClick={() => insert({ type: "textDirective", name: "highlight" })}
+      onClick={() => {
+        // The directive replaces the selection, so it must carry the
+        // selected text (an empty one would delete it).
+        const selection = window.getSelection();
+        const anchor = selection?.anchorNode;
+        const element =
+          anchor instanceof Element ? anchor : anchor?.parentElement;
+        // Already inside a highlight: don't nest another one.
+        if (element?.closest(`.${styles.highlight}`)) return;
+        // With a selection, wrap it; otherwise insert an empty highlight
+        // to type into.
+        const text = selection?.toString().replace(/\s+/g, " ").trim();
+        insert({
+          type: "textDirective",
+          name: "highlight",
+          children: text ? [{ type: "text", value: text }] : [],
+        });
+      }}
     >
       <Highlighter className="size-5" />
     </ButtonWithTooltip>
