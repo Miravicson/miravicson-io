@@ -130,7 +130,7 @@ Tracks the work on branch `chore/dependency-security-updates` (branched from `ma
   - Rules whose fixes would change code behaviour are set to **warn**: `useButtonType`, `noArrayIndexKey`, `noSvgWithoutTitle`, `noRedundantRoles`, `noNonNullAssertion`, `useIterableCallbackReturn` (see Follow-ups)
 - Removed `eslint`, `eslint-config-next`, `eslint-config-prettier`, `eslint-plugin-prettier`, `eslint-plugin-unused-imports`, `@eslint/eslintrc`, `prettier`, `eslint.config.mjs`, `.prettierrc`
 - Scripts: `lint`, `lint:fix`, `format`, `check`, `check:fix` (all Biome)
-- `.vscode/settings.json` uses Biome for format-on-save, fix-all and organize-imports; `.vscode/extensions.json` recommends `biomejs.biome`
+- `.vscode/settings.json`: Biome is the formatter for every language it handles (pinned per language so user-level Prettier settings cannot override it); fix-all + organize-imports on save; `biome.requireConfiguration`; ESLint/Prettier extensions disabled for the workspace; editor defaults match `biome.json` (2 spaces, LF, 80-col ruler). `.vscode/extensions.json` recommends `biomejs.biome`
 - Applied fixes in a separate commit: formatting, import sorting, `import type`, `node:` protocol, removal of unused `React` imports (safe with `"jsx": "react-jsx"`), and the empty `{}` param in `AngledArrow`
 - **Result:** `pnpm check` passes (0 errors, 42 warnings, 6 infos). The 5 pre-existing lint errors are gone. Production HTML for 10 routes is identical before and after the fixes, and the CSS bundle hash is unchanged.
 

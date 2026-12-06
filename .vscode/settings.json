@@ -1,8 +1,42 @@
 {
+  // Biome is the single linter + formatter for this repo (config: biome.json).
   "editor.formatOnSave": true,
+  "editor.formatOnPaste": false,
   "editor.defaultFormatter": "biomejs.biome",
   "editor.codeActionsOnSave": {
     "source.fixAll.biome": "explicit",
     "source.organizeImports.biome": "explicit"
-  }
+  },
+
+  // Language-scoped formatter overrides beat the global default, so pin
+  // every language Biome handles (this also overrides user-level Prettier settings).
+  "[javascript]": { "editor.defaultFormatter": "biomejs.biome" },
+  "[javascriptreact]": { "editor.defaultFormatter": "biomejs.biome" },
+  "[typescript]": { "editor.defaultFormatter": "biomejs.biome" },
+  "[typescriptreact]": { "editor.defaultFormatter": "biomejs.biome" },
+  "[json]": { "editor.defaultFormatter": "biomejs.biome" },
+  "[jsonc]": { "editor.defaultFormatter": "biomejs.biome" },
+  "[css]": { "editor.defaultFormatter": "biomejs.biome" },
+
+  // Only run Biome where a biome.json exists.
+  "biome.requireConfiguration": true,
+
+  // ESLint and Prettier were removed; stop their extensions from running here.
+  "eslint.enable": false,
+  "prettier.enable": false,
+
+  // Biome lints CSS (with Tailwind directives); silence VS Code's built-in
+  // CSS linter warning on @tailwind/@apply.
+  "css.lint.unknownAtRules": "ignore",
+
+  // Match biome.json formatter settings while typing.
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "editor.detectIndentation": false,
+  "editor.rulers": [80],
+  "files.eol": "\n",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true,
+  // Trailing double-space is a hard line break in Markdown (not Biome-managed).
+  "[markdown]": { "files.trimTrailingWhitespace": false }
 }
