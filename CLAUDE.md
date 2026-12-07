@@ -61,6 +61,7 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 ## Layout
 
 - `app/(home)/`: the public site (home, `about`, `articles`, `projects`, `resume`, `work`), sharing `layout.tsx` (navbar and footer), `loading.tsx` and `not-found.tsx`.
+  - The layout also renders `AdminShortcut`, a floating "Admin" button shown only to a signed-in admin. It checks the session in the browser (`useIsAdmin` in `lib/supabase/use-is-admin.ts`), so public pages stay prerendered; it's a convenience, not a gate.
 - `app/not-found.tsx`: 404 page for unmatched URLs. It reuses the `(home)` layout and 404 UI, because `(home)/not-found.tsx` only covers routes inside that group.
 - `app/auth/*`, `app/protected/`: Supabase auth pages from the starter.
 - `app/admin/`: the CMS admin (Phase 3, see `CMS_PLAN.md`). Three gates: the proxy (signed-out → login with `?next=`, non-admin → 404), `requireAdmin()` / `adminClient()` in `lib/admin/auth.ts`, then RLS.
