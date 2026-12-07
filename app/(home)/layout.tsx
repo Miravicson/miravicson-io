@@ -1,4 +1,5 @@
 import type React from "react";
+import { AdminShortcut } from "@/components/admin-shortcut";
 import Footer from "@/components/footer";
 import Navbar from "@/components/navbar";
 
@@ -8,6 +9,7 @@ function HomeLayout({ children }: React.PropsWithChildren) {
       <Navbar />
       {children}
       <Footer className={`mt-auto`} />
+      <AdminShortcut />
     </main>
   );
 }

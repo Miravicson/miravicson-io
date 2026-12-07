@@ -23,6 +23,7 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 | Regenerate DB types | `pnpm db:types` (writes `lib/supabase/database.types.ts`) |
 | Point `pnpm dev` at the local stack | `pnpm db:env` (writes `.env.development.local`; `--force` to overwrite) |
 | Seed content from `lib/data/data.ts` | `pnpm db:seed` (inserts missing rows only, never changes existing ones; `--overwrite` resets them to data.ts; local by default, `--production` is guarded) |
+| Add the common-skills catalogue | `pnpm db:seed:skills` (`scripts/data/skill-catalogue.mts`: domain/category tags + ~130 skills, hidden from the tech stack; adds missing ones only; `--dry-run` lists them; `--production` is guarded) |
 | Unit tests (Vitest) | `pnpm test` (`tests/unit`; `pnpm test:watch`) |
 | Browser tests (Playwright) | `pnpm test:e2e` (`tests/e2e`; local stack only, ~3 min) |
 | Build with no published posts | `pnpm test:empty-build` |
@@ -60,6 +61,7 @@ Package manager: **pnpm**. Node version: see `.nvmrc`.
 ## Layout
 
 - `app/(home)/`: the public site (home, `about`, `articles`, `projects`, `resume`, `work`), sharing `layout.tsx` (navbar and footer), `loading.tsx` and `not-found.tsx`.
+  - The layout also renders `AdminShortcut`, a floating "Admin" button shown only to a signed-in admin. It checks the session in the browser (`useIsAdmin` in `lib/supabase/use-is-admin.ts`), so public pages stay prerendered; it's a convenience, not a gate.
 - `app/not-found.tsx`: 404 page for unmatched URLs. It reuses the `(home)` layout and 404 UI, because `(home)/not-found.tsx` only covers routes inside that group.
 - `app/auth/*`, `app/protected/`: Supabase auth pages from the starter.
 - `app/admin/`: the CMS admin (Phase 3, see `CMS_PLAN.md`). Three gates: the proxy (signed-out → login with `?next=`, non-admin → 404), `requireAdmin()` / `adminClient()` in `lib/admin/auth.ts`, then RLS.
