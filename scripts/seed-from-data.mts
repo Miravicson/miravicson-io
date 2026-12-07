@@ -335,4 +335,13 @@ must(
   "upsert skills"
 );
 console.log(`skills ✓ (${sorted.length})`);
+
+// Default domain/category tags and the skills' links (the mapping lives in
+// the migration 20261208120000_default_skill_tags.sql). Additive: tags edited
+// in /admin are kept.
+const linked = must(
+  await db.rpc("apply_default_skill_tags"),
+  "apply default skill tags"
+);
+console.log(`skill tags ✓ (${linked} new links)`);
 console.log("Seed complete.");

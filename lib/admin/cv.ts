@@ -2,7 +2,13 @@ import "server-only";
 import type { z } from "zod";
 import { adminClient, requireAdmin } from "./auth";
 import { check, checkOne } from "./content";
-import type { CV_SECTIONS, CvSection, cvTagSchema } from "./schemas";
+import {
+  type CV_SECTIONS,
+  CV_TAG_GROUPS,
+  type CvSection,
+  type cvTagSchema,
+} from "./schemas";
+import { sentences } from "./text";
 
 type Client = Awaited<ReturnType<typeof adminClient>>;
 
@@ -22,11 +28,17 @@ export async function listCvTags() {
         .order("sort_order")
         .order("name")
     ) ?? [];
-  return rows.map(({ skill_tags, ...t }) => ({
-    ...t,
-    group: t.group as CvTagGroup,
-    skills: (skill_tags as unknown as { count: number }[])[0]?.count ?? 0,
-  }));
+  // Domains first, then categories (stable, so sort_order/name hold within
+  // each); forms group the options in this order.
+  return rows
+    .map(({ skill_tags, ...t }) => ({
+      ...t,
+      group: t.group as CvTagGroup,
+      skills: (skill_tags as unknown as { count: number }[])[0]?.count ?? 0,
+    }))
+    .toSorted(
+      (a, b) => CV_TAG_GROUPS.indexOf(a.group) - CV_TAG_GROUPS.indexOf(b.group)
+    );
 }
 export type CvTag = Awaited<ReturnType<typeof listCvTags>>[number];
 
@@ -57,43 +69,6 @@ export async function deleteCvTag(id: string) {
       .eq("id", id)
       .in("group", ["domain", "category"])
   );
-}
-
-/** The starting set from CMS_PLAN.md; only missing slugs are added. */
-const SUGGESTED: { slug: string; name: string; group: CvTagGroup }[] = [
-  ...[
-    ["frontend", "Frontend"],
-    ["backend", "Backend"],
-    ["data", "Data"],
-    ["devops", "DevOps"],
-    ["cloud", "Cloud"],
-    ["mobile", "Mobile"],
-    ["ai-ml", "AI / ML"],
-    ["testing", "Testing"],
-    ["security", "Security"],
-  ].map(([slug, name]) => ({ slug, name, group: "domain" as const })),
-  ...[
-    ["language", "Language"],
-    ["framework", "Framework"],
-    ["database", "Database"],
-    ["tool", "Tool"],
-    ["practice", "Practice"],
-    ["leadership", "Leadership"],
-    ["communication", "Communication"],
-  ].map(([slug, name]) => ({ slug, name, group: "category" as const })),
-];
-
-/** Adds the suggested domains/categories that don't exist yet. */
-export async function addSuggestedCvTags(): Promise<number> {
-  const supabase = await adminClient();
-  const existing = new Set(
-    (check(await supabase.from("tags").select("slug")) ?? []).map((t) => t.slug)
-  );
-  const missing = SUGGESTED.filter((t) => !existing.has(t.slug)).map(
-    (t, i) => ({ ...t, sort_order: i })
-  );
-  if (missing.length) check(await supabase.from("tags").insert(missing));
-  return missing.length;
 }
 
 // ── Links: skill ↔ tags, role ↔ skills, highlight ↔ skills ───────────────
@@ -340,15 +315,6 @@ export async function deleteCvItem(table: CvSection, id: string) {
       .delete()
       .eq("id", id)
   );
-}
-
-/** Sentences of a paragraph (keeps "e.g." and decimals like 2.5 intact). */
-export function sentences(text: string): string[] {
-  return text
-    .replace(/\s+/g, " ")
-    .split(/(?<=[.!?])\s+(?=[A-Z0-9"“(])/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 2);
 }
 
 /**

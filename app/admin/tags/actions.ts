@@ -1,7 +1,7 @@
 "use server";
 
 import { updateTag } from "next/cache";
-import { addSuggestedCvTags, deleteCvTag, saveCvTag } from "@/lib/admin/cv";
+import { deleteCvTag, saveCvTag } from "@/lib/admin/cv";
 import {
   type FormState,
   failure,
@@ -41,23 +41,4 @@ export async function saveCvTagAction(
 export async function deleteCvTagAction(formData: FormData) {
   await deleteCvTag(idFrom(formData));
   refresh();
-}
-
-export async function addSuggestedCvTagsAction(
-  _prev: FormState,
-  _formData: FormData
-): Promise<FormState> {
-  let added: number;
-  try {
-    added = await addSuggestedCvTags();
-  } catch (error) {
-    return failure(error);
-  }
-  refresh();
-  return {
-    status: "success",
-    message: added
-      ? `Added ${added} tag${added === 1 ? "" : "s"}.`
-      : "All the suggested tags already exist.",
-  };
 }

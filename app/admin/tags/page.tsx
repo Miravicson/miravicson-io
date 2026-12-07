@@ -3,11 +3,7 @@ import { DeleteButton } from "@/components/admin/delete-button";
 import { SelectField, TextField } from "@/components/admin/fields";
 import { PageHeader, Section } from "@/components/admin/section";
 import { type CvTag, listCvTags } from "@/lib/admin/cv";
-import {
-  addSuggestedCvTagsAction,
-  deleteCvTagAction,
-  saveCvTagAction,
-} from "./actions";
+import { deleteCvTagAction, saveCvTagAction } from "./actions";
 
 const GROUPS = [
   { value: "domain", label: "Domain (e.g. backend)" },
@@ -88,19 +84,6 @@ export default async function TagsPage() {
           <TagFields />
         </ActionForm>
       </Section>
-      {tags.length === 0 ? (
-        <Section
-          title="Start from the suggested set"
-          description="9 domains and 7 categories from the CV plan. You can rename or delete them afterwards."
-        >
-          <ActionForm
-            action={addSuggestedCvTagsAction}
-            submitLabel="Add suggested tags"
-          >
-            {null}
-          </ActionForm>
-        </Section>
-      ) : null}
       <TagList
         title="Domains"
         tags={tags.filter((t) => t.group === "domain")}
